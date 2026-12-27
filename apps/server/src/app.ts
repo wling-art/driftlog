@@ -4,6 +4,7 @@ import { openapi } from "@elysiajs/openapi"
 import { z } from "zod"
 import { env } from "./env"
 import { log } from "./lib/log"
+import { readiness } from "./lib/readiness"
 import { rateLimit } from "./lib/redis"
 import { search } from "./lib/search"
 import { clientWsEvent } from "@driftlog/schema"
@@ -42,6 +43,11 @@ export const app = new Elysia()
     log.error({ err: error, path }, "request failed")
   })
   .get("/health", () => ({ ok: true }))
+  .get("/health/ready", async ({ set, status }) => {
+    set.headers["cache-control"] = "no-store"
+    const result = await readiness()
+    return result.ok ? result : status(503, result)
+  })
   .use(authPlugin)
   .use(publicEntries)
   .use(adminEntries)

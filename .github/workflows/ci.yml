@@ -17,6 +17,7 @@ permissions:
 jobs:
   check:
     outputs:
+      api: ${{ steps.changes.outputs.api }}
       blog: ${{ steps.changes.outputs.blog }}
       admin: ${{ steps.changes.outputs.admin }}
     runs-on: ubuntu-latest
@@ -45,20 +46,26 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           GH_TOKEN: ${{ github.token }}
+          API_DEPLOY: ${{ vars.API_DEPLOY }}
         run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          deployed() {
+            local latest id sha state
+            latest=$(gh api "$repo/deployments?environment=$1&per_page=1" --jq '.[0] | select(.) | [.id,.sha] | @tsv') || return 0
+            [[ -n "$latest" ]] || return 0
+            read -r id sha <<< "$latest"
+            state=$(gh api "$repo/deployments/$id/statuses?per_page=1" --jq '.[0].state') || return 0
+            if [[ "$state" == success ]]; then echo "$sha"; fi
+          }
           api_base=$BASE
           web_base=$BASE
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            repo="repos/$GITHUB_REPOSITORY"
-            api_base=$(gh api "$repo/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' || true)
-            # 发布只记录整个 production 任务的结果；部分失败时重发两端，避免把失败版本当作基线。
-            latest=$(gh api "$repo/deployments?environment=production&per_page=1" --jq '.[0] | select(.) | [.id,.sha] | @tsv' || true)
-            if [[ -n "$latest" ]]; then
-              read -r id sha <<< "$latest"
-              if [[ "$(gh api "$repo/deployments/$id/statuses?per_page=1" --jq '.[0].state')" == success ]]; then
-                web_base=$sha
-              fi
+            if [[ "$API_DEPLOY" == true ]]; then
+              api_base=$(deployed production-api)
+            else
+              api_base=$(gh api "$repo/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' || true)
             fi
+            web_base=$(deployed production)
           fi
           changed() {
             local target=$1 base=$2
@@ -68,7 +75,7 @@ jobs:
               echo "$target=true" >> "$GITHUB_OUTPUT"
             fi
           }
-          changed api "$api_base" apps/server packages/{db,markdown,schema} Dockerfile .dockerignore compose.yaml .env.example
+          changed api "$api_base" apps/server apps/{blog,admin}/package.json packages Dockerfile .dockerignore compose.yaml .env.example deploy/api
           changed blog "$web_base" apps/blog packages/{client,schema}
           changed admin "$web_base" apps/admin packages/{client,schema,markdown}
       - uses: oven-sh/setup-bun@v2
@@ -93,7 +100,9 @@ jobs:
         if: steps.changes.outputs.api == 'true'
         run: |
           docker compose --env-file .env.example config --no-env-resolution -q
-          docker build -t driftlog-server:ci .
+          shellcheck deploy/api/*.sh
+          bash deploy/api/test.sh
+          docker build --build-arg DRIFTLOG_REVISION="$GITHUB_SHA" -t driftlog-server:ci .
           createdb --maintenance-db="$DATABASE_URL" driftlog_smoke
           export DATABASE_URL="${DATABASE_URL%/*}/driftlog_smoke"
           BETTER_AUTH_SECRET=$(openssl rand -hex 32)
@@ -104,6 +113,8 @@ jobs:
           curl --fail --silent --show-error --retry 12 --retry-delay 1 --retry-connrefused \
             --max-time 3 http://localhost:3900/health || { docker logs driftlog-smoke; exit 1; }
           curl -fsS http://localhost:3900/entries/metadata | jq -e '. == []'
+          curl -fsS --retry 8 --retry-delay 1 --max-time 4 http://localhost:3900/health/ready |
+            jq -e --arg sha "$GITHUB_SHA" '.ok and .revision == $sha and .worker == false'
       - name: 构建博客
         if: steps.changes.outputs.blog == 'true'
         env:
@@ -116,6 +127,28 @@ jobs:
           VITE_API_URL: https://ling-api.crashvibe.cn
           VITE_BLOG_URL: https://ling.crashvibe.cn
         run: bun --filter @driftlog/admin build
+
+  # 主机只接受本工作流通过检查后正在执行的 deploy-api，任务名与 deploy/api/pull.sh 对应。
+  deploy-api:
+    needs: check
+    if: github.event_name == 'push' && vars.API_DEPLOY == 'true' && needs.check.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    environment: production-api
+    timeout-minutes: 20
+    permissions: {}
+    steps:
+      - name: 等待 API 自动迁移并确认线上版本
+        run: |
+          for i in {1..110}; do
+            if curl -fsS --max-time 6 "https://ling-api.crashvibe.cn/health/ready?run=$GITHUB_RUN_ID&probe=$i" |
+              jq -se --arg sha "$GITHUB_SHA" 'length == 1 and (.[0] | .ok == true and .worker == true and .revision == $sha)' >/dev/null; then
+              echo "API 已上线：$GITHUB_SHA"
+              exit 0
+            fi
+            sleep 9
+          done
+          echo "::error::线上 API 未就绪，请查看主机 driftlog-deploy 日志"
+          exit 1
 
   deploy:
     needs: check

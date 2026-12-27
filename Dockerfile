@@ -14,6 +14,8 @@ FROM postgres:18
 WORKDIR /app
 COPY --from=build /src/apps/server/dist/driftlog-server /app/driftlog-server
 COPY --from=build /src/packages/db/drizzle /app/drizzle
+ARG DRIFTLOG_REVISION=local
+ENV DRIFTLOG_REVISION=${DRIFTLOG_REVISION}
 ENV NODE_ENV=production DATA_DIR=/data MIGRATIONS_DIR=/app/drizzle PORT=3900
 # 文件和备份目录，需要挂载
 RUN mkdir -p /data && chown postgres:postgres /data

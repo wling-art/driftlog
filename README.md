@@ -129,6 +129,10 @@ docker compose -p OLD_PROJECT up -d --build
 
 首次部署已有数据或恢复数据库后应[重建搜索索引](CLAUDE.md#数据维护)。若 API 前有 CDN，`/files/*` 按内容哈希命名，响应带 `immutable`，可长期缓存。
 
+### 服务端自动发布（可选）
+
+主机按 [部署说明](deploy/api/README.md) 安装定时器并设置仓库变量 `API_DEPLOY=true` 后，推送到 `main` 且 CI 检查通过时，主机按提交构建镜像，仅替换 API。启动时直接执行数据库迁移，没有自动回滚。CI 验证公网 `/health/ready` 返回的版本、数据库、Redis 和队列状态。
+
 ### 博客与后台：Cloudflare Workers
 
 检查两份 `wrangler.json` 里的账号、Worker 名和自定义域名，确保域名没有冲突的 DNS 记录。构建时从以下文件或 CI 环境读取公开地址，勿在 `VITE_*` 中放密钥：
@@ -138,7 +142,7 @@ docker compose -p OLD_PROJECT up -d --build
 
 Wrangler 登录后运行 `bun run deploy`。博客使用 Nitro 的 `cloudflare_module` 预设，后台使用静态资源 Worker，未知路径回退到 SPA。**该命令不部署 API。**
 
-GitHub Actions 的 CI 按改动范围构建。主分支的 API 镜像与上次成功的 CI 比较，并在新库上验证启动、迁移与健康接口。前后台与最近一次 `production` 部署比较，若该部署未成功或无法确认基线则两端都构建，避免漏发之前失败的变更。只有推送到 `main` 且同一次 CI 检查成功后，才按需发布受影响的博客或后台。部署需设置仓库变量 `CF_DEPLOY=true` 和密钥 `CLOUDFLARE_API_TOKEN`。手动触发 Deploy 会发布博客和后台。服务端不自动发布。
+GitHub Actions 的 CI 按改动范围构建。主分支 API 启用自动发布时与最近一次 `production-api` 部署比较，否则与上次成功的 CI 比较。CI 在新库上验证镜像启动、迁移和健康接口。前后台与最近一次 `production` 部署比较，若该部署未成功或无法确认基线则两端都构建，避免漏发之前失败的变更。只有推送到 `main` 且同一次 CI 检查成功后，才按需发布受影响的博客或后台。部署需设置仓库变量 `CF_DEPLOY=true` 和密钥 `CLOUDFLARE_API_TOKEN`。手动触发 Deploy 只发布博客和后台。
 
 ## 许可证
 

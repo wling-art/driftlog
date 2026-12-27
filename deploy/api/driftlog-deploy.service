@@ -1,0 +1,13 @@
+[Unit]
+Description=Driftlog API deployment
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/driftlog-deploy
+StateDirectory=driftlog-deploy
+StateDirectoryMode=0700
+UMask=0077
+TimeoutStartSec=15min
