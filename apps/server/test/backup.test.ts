@@ -8,13 +8,13 @@ import { filesDir } from "../src/lib/storage"
 test("备份包里的文件不是空的", async () => {
   const key = `zz/test-${Date.now()}.txt`
   await Bun.write(join(filesDir, key), "hello", { createPath: true })
-  const name = await createBackup()
+  let archive: string | undefined
   try {
-    const files = await new Bun.Archive(await Bun.file(join(backupDir, name)).bytes()).files()
+    archive = join(backupDir, await createBackup())
+    const files = await new Bun.Archive(await Bun.file(archive).bytes()).files()
     expect(await files.get(`files/${key}`)?.text()).toBe("hello")
     expect(files.get("db.dump")?.size).toBeGreaterThan(0)
   } finally {
-    await rm(join(filesDir, key))
-    await rm(join(backupDir, name))
+    await Promise.all([rm(join(filesDir, key)), archive && rm(archive)])
   }
 })

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { eq } from "drizzle-orm"
+import { eq, inArray } from "drizzle-orm"
 import { files, thoughts } from "@driftlog/db"
 import { db } from "../src/lib/db"
 import { scanOrphans } from "../src/lib/files"
@@ -19,19 +19,20 @@ test("动态里用到的文件不算孤儿", async () => {
     .insert(files)
     .values([row(hash(1)), row(hash(2))])
     .returning()
-  const [t] = await db
-    .insert(thoughts)
-    .values({ content: `![](http://localhost:3900/files/${used!.key})` })
-    .returning()
+  let thoughtId: number | undefined
   try {
+    const [t] = await db
+      .insert(thoughts)
+      .values({ content: `![](http://localhost:3900/files/${used!.key})` })
+      .returning({ id: thoughts.id })
+    thoughtId = t!.id
     await scanOrphans()
     const orphanSince = async (id: number) =>
       (await db.select().from(files).where(eq(files.id, id)))[0]!.orphanSince
     expect(await orphanSince(used!.id)).toBeNull()
     expect(await orphanSince(unused!.id)).not.toBeNull()
   } finally {
-    await db.delete(thoughts).where(eq(thoughts.id, t!.id))
-    await db.delete(files).where(eq(files.id, used!.id))
-    await db.delete(files).where(eq(files.id, unused!.id))
+    if (thoughtId !== undefined) await db.delete(thoughts).where(eq(thoughts.id, thoughtId))
+    await db.delete(files).where(inArray(files.id, [used!.id, unused!.id]))
   }
 })
