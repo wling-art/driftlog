@@ -1,0 +1,15 @@
+[Unit]
+Description=Driftlog API deployment via Tailscale
+After=docker.service tailscaled.service
+
+[Service]
+ExecStart=/usr/local/libexec/driftlog-notify
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+StateDirectory=driftlog-deploy
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+RuntimeMaxSec=14min

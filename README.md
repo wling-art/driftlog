@@ -131,7 +131,7 @@ docker compose -p OLD_PROJECT up -d --build
 
 ### 服务端自动发布（可选）
 
-主机按 [部署说明](deploy/api/README.md) 安装定时器并设置仓库变量 `API_DEPLOY=true` 后，推送到 `main` 且 CI 检查通过时，主机按提交构建镜像，仅替换 API。启动时直接执行数据库迁移，没有自动回滚。CI 验证公网 `/health/ready` 返回的版本、数据库、Redis 和队列状态。
+推送到 `main` 后，CI 将通过启动测试的同一个 API 镜像发布到 GHCR。按 [部署说明](deploy/api/README.md) 启用 Tailscale 后，CI 通过私网通知主机按镜像摘要更新，只替换 API。启动时直接执行数据库迁移，不自动回滚。CI 还会验证公网 `/health/ready` 返回的版本和就绪状态。
 
 ### 博客与后台：Cloudflare Workers
 

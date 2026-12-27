@@ -1,0 +1,13 @@
+[Unit]
+Description=Driftlog API notifications over Tailscale
+After=tailscaled.service
+
+[Socket]
+ListenStream=0.0.0.0:9431
+BindToDevice=tailscale0
+Accept=yes
+MaxConnections=4
+MaxConnectionsPerSource=2
+
+[Install]
+WantedBy=sys-subsystem-net-devices-tailscale0.device
