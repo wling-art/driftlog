@@ -11,7 +11,8 @@ import { connected, disconnected, setPage, TOPIC } from "./lib/realtime"
 import { authPlugin } from "./auth"
 import { adminEntries, publicEntries } from "./routes/entries"
 import { categoryRoutes } from "./routes/categories"
-import { clientIp, commentRoutes } from "./routes/comments"
+import { clientIp } from "./lib/request"
+import { commentRoutes } from "./routes/comments"
 import { fileRoutes } from "./routes/files"
 import { adminRoutes } from "./routes/admin"
 import { aiRoutes } from "./routes/ai"
@@ -54,12 +55,12 @@ export const app = new Elysia()
     "/search",
     async ({ query, request, server, status }) => {
       if (!(await rateLimit(`search:${clientIp(request, server)}`, 30, 10))) return status(429, "搜得太快了")
-      return search(query.q, query.limit)
+      return search(query.q, query.limit ?? 8)
     },
     {
       query: z.object({
         q: z.string().min(1).max(100),
-        limit: z.coerce.number().int().min(1).max(20).default(8),
+        limit: z.coerce.number().int().min(1).max(20).optional(),
       }),
       tags: ["search"],
     },

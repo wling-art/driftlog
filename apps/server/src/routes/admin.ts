@@ -1,7 +1,7 @@
 import { Elysia } from "elysia"
 import { z } from "zod"
 import { count, desc, eq, gte, sql } from "drizzle-orm"
-import { comments, entries, files } from "@driftlog/db"
+import { comments, entries, files, links } from "@driftlog/db"
 import { db } from "../lib/db"
 import { backupFile, listBackups } from "../lib/backup"
 import { getAiSettings } from "../lib/ai"
@@ -12,6 +12,13 @@ export const adminRoutes = new Elysia({ prefix: "/admin", tags: ["admin"] })
   .use(authPlugin)
   .guard({ owner: true })
   .get("/me", ({ user }) => user)
+  .get("/badges", async () => {
+    const [badges] = await db
+      .select({ comments: count(), links: db.$count(links, eq(links.state, "pending")) })
+      .from(comments)
+      .where(eq(comments.status, "pending"))
+    return badges ?? { comments: 0, links: 0 }
+  })
   .get("/stats", async () => {
     const ai = await getAiSettings()
     const since = new Date(Date.now() - 30 * 86400_000)

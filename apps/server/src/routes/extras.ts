@@ -26,7 +26,7 @@ import { renderComment, renderMarkdown } from "@driftlog/markdown"
 import { db } from "../lib/db"
 import { cached, invalidate, rateLimit, redis } from "../lib/redis"
 import { authPlugin, oauthProviders } from "../auth"
-import { clientIp } from "./comments"
+import { clientIp } from "../lib/request"
 
 // 站点设置、手记专栏、一言、动态、友链、项目
 

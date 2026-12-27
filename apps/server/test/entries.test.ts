@@ -3,11 +3,13 @@ import { Job } from "bullmq"
 import { eq, inArray, sql } from "drizzle-orm"
 import { z } from "zod"
 import { entries, fileRefs, files } from "@driftlog/db"
+import { entryInput } from "@driftlog/schema"
 import { app } from "../src/app"
 import { auth } from "../src/auth"
 import { queue } from "../src/jobs/queue"
 import { db } from "../src/lib/db"
-import { invalidate } from "../src/lib/redis"
+import { cached, invalidate } from "../src/lib/redis"
+import { createEntry, updateEntry } from "../src/services/entries"
 
 async function request(path: string, init?: RequestInit): Promise<unknown> {
   const res = await app.handle(new Request(`http://localhost${path}`, init))
@@ -171,5 +173,46 @@ test("新建、清空封面和修改正文同步引用，仅改标题不重写�
     await db.delete(entries).where(eq(entries.slug, slug))
     await db.delete(files).where(eq(files.hash, hash))
     await invalidate()
+  }
+}, 20_000)
+
+test("文件引用写入失败时回滚新建或编辑，保留旧引用和孤儿标记，不失效缓存也不入队", async () => {
+  const slug = crypto.randomUUID()
+  const constraint = sql.identifier(`reject_ref_${slug}`)
+  const file = (orphanSince: Date | null) => {
+    const hash = crypto.randomUUID().replaceAll("-", "").repeat(2)
+    const key = `/files/${hash.slice(0, 2)}/${hash}.webp`
+    return { hash, key, name: "a", mime: "image/webp", size: 1, orphanSince }
+  }
+  const original = file(null)
+  const blocked = file(new Date())
+  const jobs = spyOn(queue, "add").mockImplementation(async (name, data) => new Job(queue, name, data))
+  try {
+    const [oldFile, newFile] = await db.insert(files).values([original, blocked]).returning()
+    if (!oldFile || !newFile) throw new Error("测试文件创建失败")
+    await db.execute(
+      sql`alter table ${fileRefs} add constraint ${constraint} check (file_id <> ${newFile.id}) not valid`.inlineParams(),
+    )
+    const input = entryInput.parse({ slug, title: "新题", body: `![](${blocked.key})`, published: true })
+    const rows = () => db.select().from(entries).where(eq(entries.slug, slug))
+    await cached(slug, 30, async () => "原缓存")
+    await expect(createEntry(input)).rejects.toThrow("file_refs")
+    expect(await rows()).toEqual([])
+
+    const [entry] = await db.insert(entries).values({ slug, title: "原题", cover: original.key }).returning()
+    if (!entry) throw new Error("测试文章创建失败")
+    const ref = { entryId: entry.id, fileId: oldFile.id }
+    await db.insert(fileRefs).values(ref)
+    await expect(updateEntry(entry.id, input)).rejects.toThrow("file_refs")
+    expect(await rows()).toEqual([entry])
+    expect(await db.select().from(fileRefs).where(eq(fileRefs.entryId, entry.id))).toEqual([ref])
+    expect(await db.select().from(files).where(eq(files.id, newFile.id))).toEqual([newFile])
+    expect(await cached(slug, 30, async () => "新缓存")).toBe("原缓存")
+    expect(jobs).not.toHaveBeenCalled()
+  } finally {
+    jobs.mockRestore()
+    await db.execute(sql`alter table ${fileRefs} drop constraint if exists ${constraint}`)
+    await db.delete(entries).where(eq(entries.slug, slug))
+    await db.delete(files).where(inArray(files.hash, [original.hash, blocked.hash]))
   }
 }, 20_000)

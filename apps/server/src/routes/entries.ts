@@ -3,17 +3,14 @@ import { z } from "zod"
 import { and, arrayContains, asc, count, desc, eq, getTableColumns, gt, lt, ne, or, sql } from "drizzle-orm"
 import { categories, entries, slugRedirects, topics, translations } from "@driftlog/db"
 import { entryInput, entryPatch, entryType, listQuery } from "@driftlog/schema"
-import { renderMarkdown } from "@driftlog/markdown"
 import { db } from "../lib/db"
 import { cached, invalidate, redis } from "../lib/redis"
 import { log } from "../lib/log"
-import { fetchLinkMeta } from "../lib/linkcard"
-import { extractFileHashes, syncRefs } from "../lib/files"
-import { broadcast } from "../lib/realtime"
 import { trackServer } from "../lib/umami"
-import { enqueue, enqueueTranslate } from "../jobs/queue"
+import { enqueueTranslate } from "../jobs/queue"
+import { createEntry, deleteEntry, renderEntry, updateEntry } from "../services/entries"
 import { authPlugin } from "../auth"
-import { clientIp } from "./comments"
+import { clientIp } from "../lib/request"
 
 const { body: _body, legacyId: _legacyId, ...listColumns } = getTableColumns(entries)
 const { html: _html, toc: _toc, ...cardColumns } = listColumns
@@ -33,8 +30,6 @@ const metadata = {
 const newestFirst = [desc(entries.publishedAt), desc(entries.id)]
 
 const idParam = z.object({ id: z.coerce.number().int() })
-
-const render = (body: string) => renderMarkdown(body, { resolveLinkCard: fetchLinkMeta })
 
 async function list({ page = 1, size = 10, ...q }: z.infer<typeof listQuery>, onlyPublished: boolean) {
   const where = and(
@@ -275,49 +270,13 @@ export const adminEntries = new Elysia({ prefix: "/admin/entries", tags: ["admin
     },
     { params: idParam },
   )
-  .post(
-    "/",
-    async ({ body }) => {
-      const r = await render(body.body)
-      const [e] = await db
-        .insert(entries)
-        .values({ ...body, ...r, publishedAt: body.published ? new Date() : null })
-        .returning()
-      await afterSave(e!, true)
-      return e!
-    },
-    { body: entryInput },
-  )
+  .post("/", ({ body }) => createEntry(body), { body: entryInput })
   .patch(
     "/:id",
-    async ({ params, body, status }) => {
-      const [old] = await db.select().from(entries).where(eq(entries.id, params.id))
-      if (!old) return status(404, "没有这篇")
-      const bodyChanged = body.body !== undefined && body.body !== old.body
-      const r = bodyChanged ? await render(body.body!) : {}
-      const publishedAt = body.published && !old.publishedAt ? new Date() : old.publishedAt
-      const [e] = await db
-        .update(entries)
-        .set({ ...body, ...r, publishedAt })
-        .where(eq(entries.id, params.id))
-        .returning()
-      await afterSave(e!, bodyChanged, old)
-      return e!
-    },
+    async ({ params, body, status }) => (await updateEntry(params.id, body)) ?? status(404, "没有这篇"),
     { params: idParam, body: entryPatch },
   )
-  .delete(
-    "/:id",
-    async ({ params }) => {
-      const [e] = await db.delete(entries).where(eq(entries.id, params.id)).returning({ id: entries.id })
-      if (e) {
-        await invalidate()
-        await enqueue("entry.saved", { id: e.id, bodyChanged: false })
-      }
-      return { ok: Boolean(e) }
-    },
-    { params: idParam },
-  )
+  .delete("/:id", async ({ params }) => ({ ok: await deleteEntry(params.id) }), { params: idParam })
   .post(
     "/:id/translate",
     async ({ params, body }) => {
@@ -327,22 +286,4 @@ export const adminEntries = new Elysia({ prefix: "/admin/entries", tags: ["admin
     { params: idParam, body: z.object({ lang: z.string().min(2).max(10) }) },
   )
   // 服务端渲染预览（带链接卡片）
-  .post("/preview", ({ body }) => render(body.body), { body: z.object({ body: z.string() }) })
-
-async function afterSave(
-  e: typeof entries.$inferSelect,
-  bodyChanged: boolean,
-  old?: typeof entries.$inferSelect,
-) {
-  if (bodyChanged || e.cover !== old?.cover) await syncRefs(e.id, extractFileHashes(e.body, e.cover))
-  await invalidate()
-  await enqueue("entry.saved", { id: e.id, bodyChanged })
-  if (e.published && !old?.published)
-    await broadcast({
-      type: "entry.published",
-      entryId: e.id,
-      entryType: e.type,
-      slug: e.slug,
-      title: e.title,
-    })
-}
+  .post("/preview", ({ body }) => renderEntry(body.body), { body: z.object({ body: z.string() }) })

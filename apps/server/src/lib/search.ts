@@ -87,7 +87,7 @@ export async function syncSearch(id: number, entry: typeof entries.$inferSelect 
   else await index.deleteDocument(id)
 }
 
-export async function search(q: string, limit = 10) {
+export async function search(q: string, limit: number) {
   const r = await index.search(q, {
     limit,
     attributesToRetrieve: ["id", "type", "slug", "title"],

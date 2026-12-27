@@ -6,8 +6,9 @@ import { commentInput, commentStatus } from "@driftlog/schema"
 import { renderComment } from "@driftlog/markdown"
 import { db } from "../lib/db"
 import { cached, invalidate, rateLimit } from "../lib/redis"
+import { clientIp } from "../lib/request"
 import { trackServer } from "../lib/umami"
-import { enqueue } from "../jobs/queue"
+import { createComment, setCommentStatus } from "../services/comments"
 import { authPlugin } from "../auth"
 
 // Gravatar 头像（SHA-256），没有头像时返回 404
@@ -24,15 +25,6 @@ const publicComment = (c: typeof comments.$inferSelect) => ({
   avatar: c.avatar ?? gravatar(c.email),
   createdAt: c.createdAt,
 })
-
-export const clientIp = (
-  request: Request,
-  server: { requestIP(r: Request): { address: string } | null } | null,
-) =>
-  request.headers.get("cf-connecting-ip") ??
-  request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-  server?.requestIP(request)?.address ??
-  "unknown"
 
 const idParam = z.object({ id: z.coerce.number().int() })
 
@@ -77,27 +69,23 @@ export const commentRoutes = new Elysia({ tags: ["comments"] })
         if (p?.entryId !== body.entryId) return status(400, "回复的评论不在这篇文章下")
       }
       const isOwner = user?.role === "owner"
-      const [c] = await db
-        .insert(comments)
-        .values({
-          ...body,
-          author: user?.name ?? body.author,
-          email: user?.email ?? body.email,
-          userId: user?.id ?? null,
-          avatar: user?.image ?? null,
-          html: await renderComment(body.body),
-          status: isOwner ? "approved" : "pending",
-          ip,
-          userAgent: request.headers.get("user-agent"),
-        })
-        .returning()
-      await enqueue("comment.created", { id: c!.id })
+      const c = await createComment({
+        ...body,
+        author: user?.name ?? body.author,
+        email: user?.email ?? body.email,
+        userId: user?.id ?? null,
+        avatar: user?.image ?? null,
+        html: await renderComment(body.body),
+        status: isOwner ? "approved" : "pending",
+        ip,
+        userAgent: request.headers.get("user-agent"),
+      })
       trackServer(
         "comment",
         { ip, userAgent: request.headers.get("user-agent") },
         { entryId: body.entryId, reply: Boolean(body.parentId), owner: isOwner },
       )
-      return { ...publicComment(c!), status: c!.status }
+      return { ...publicComment(c), status: c.status }
     },
     { session: true, body: commentInput },
   )
@@ -141,8 +129,7 @@ export const commentRoutes = new Elysia({ tags: ["comments"] })
       .patch(
         "/:id",
         async ({ params, body }) => {
-          const [c] = await db.update(comments).set(body).where(eq(comments.id, params.id)).returning()
-          if (c?.status === "approved") await enqueue("comment.created", { id: c.id })
+          const c = await setCommentStatus(params.id, body.status)
           await invalidate()
           return c
         },

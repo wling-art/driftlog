@@ -69,15 +69,21 @@ export function extractFileHashes(...texts: (string | null | undefined)[]) {
   return [...set]
 }
 
-/** 同步条目的文件引用 */
-export async function syncRefs(entryId: number, hashes: string[]) {
-  await db.transaction(async (tx) => {
-    await tx.delete(fileRefs).where(eq(fileRefs.entryId, entryId))
-    if (!hashes.length) return
-    const rows = await tx.select({ id: files.id }).from(files).where(inArray(files.hash, hashes))
-    if (rows.length) await tx.insert(fileRefs).values(rows.map((r) => ({ fileId: r.id, entryId })))
-    await tx.update(files).set({ orphanSince: null }).where(inArray(files.hash, hashes))
-  })
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+export function syncRefs(entryId: number, hashes: string[]) {
+  return db.transaction((tx) => syncRefsInTx(tx, entryId, hashes))
+}
+
+export async function syncRefsInTx(tx: Transaction, entryId: number, hashes: string[]) {
+  await tx.delete(fileRefs).where(eq(fileRefs.entryId, entryId))
+  if (!hashes.length) return
+  const rows = await tx
+    .update(files)
+    .set({ orphanSince: null })
+    .where(inArray(files.hash, hashes))
+    .returning({ id: files.id })
+  if (rows.length) await tx.insert(fileRefs).values(rows.map((r) => ({ fileId: r.id, entryId })))
 }
 
 const unreferenced = notExists(db.select().from(fileRefs).where(eq(fileRefs.fileId, files.id)))
