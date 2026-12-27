@@ -1,5 +1,5 @@
 import { queryOptions, skipToken } from "@tanstack/react-query"
-import { createClient, entryPath, type EntryType, unwrap } from "@driftlog/client"
+import { ApiError, createClient, entryPath, type EntryType, unwrap } from "@driftlog/client"
 import { createAuthClient } from "better-auth/react"
 import { passkeyClient } from "@better-auth/passkey/client"
 
@@ -14,6 +14,19 @@ export const meQuery = queryOptions({
   queryKey: ["me"],
   queryFn: () => unwrap(api.admin.me.get()),
   staleTime: 300_000,
+})
+export const badgesQuery = queryOptions({
+  queryKey: ["admin-badges"],
+  queryFn: async ({ client }) => {
+    try {
+      return await unwrap(api.admin.badges.get())
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 404)) throw e
+      // 前后台独立发布，旧 API 没有角标接口时复用原有查询缓存。
+      const [stats, links] = await Promise.all([client.fetchQuery(statsQuery), client.fetchQuery(linksQuery)])
+      return { comments: stats.pendingComments, links: links.pending }
+    }
+  },
 })
 export const statsQuery = queryOptions({ queryKey: ["stats"], queryFn: () => unwrap(api.admin.stats.get()) })
 export const siteQuery = queryOptions({ queryKey: ["site"], queryFn: () => unwrap(api.site.get()) })

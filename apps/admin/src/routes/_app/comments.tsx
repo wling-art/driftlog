@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DataTable, features } from "@/components/data-table"
-import { api, blogPath, formatTime, statsQuery, unwrap } from "@/lib/api"
-import { PageHeader } from "../_app"
+import { api, badgesQuery, blogPath, formatTime, statsQuery, unwrap } from "@/lib/api"
+import { PageHeader } from "@/components/page-header"
 import { commentStatus, type CommentStatus } from "@driftlog/client"
 
 const statuses: Record<CommentStatus, string> = { pending: "待审核", approved: "已通过", spam: "垃圾" }
@@ -47,6 +47,7 @@ function Comments() {
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["admin-comments"] })
     void qc.invalidateQueries({ queryKey: statsQuery.queryKey })
+    void qc.invalidateQueries({ queryKey: badgesQuery.queryKey })
   }
   const { mutate: setStatus } = useMutation({
     mutationFn: ({ id, status }: { id: number; status: Status }) =>

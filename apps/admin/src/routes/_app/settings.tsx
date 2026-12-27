@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
-import { revalidateLogic, useForm } from "@tanstack/react-form"
+import { revalidateLogic, useForm, type DeepKeysOfType } from "@tanstack/react-form"
 import { siteSettingsInput, type SiteSettingsInput, messageOf } from "@driftlog/client"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -10,8 +10,8 @@ import { Download } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { API_URL, api, formatBytes, siteQuery, unwrap } from "@/lib/api"
-import { AiCard } from "@/components/ai-settings"
-import { PageHeader } from "../_app"
+import { AiCard } from "@/features/ai/ai-settings"
+import { PageHeader } from "@/components/page-header"
 
 export const Route = createFileRoute("/_app/settings")({ component: Settings })
 
@@ -99,16 +99,16 @@ function SiteCard() {
 }
 
 function SiteForm({ initial, onSaved }: { initial: SiteSettingsInput; onSaved: () => void }) {
-  const defaultValues: Record<string, string> = {
+  const defaultValues = {
     title: initial.title,
     description: initial.description,
     keywords: initial.keywords.join(", "),
     name: initial.owner.name,
     introduce: initial.owner.introduce,
     avatar: initial.owner.avatar ?? "",
-    ...Object.fromEntries(socialKeys.map((s) => [s.key, initial.owner.socials[s.key] ?? ""])),
+    socials: Object.fromEntries(socialKeys.map((s) => [s.key, initial.owner.socials[s.key] ?? ""] as const)),
   }
-  const toValues = (value: Record<string, string>): SiteSettingsInput => ({
+  const toValues = (value: typeof defaultValues): SiteSettingsInput => ({
     title: value.title,
     description: value.description,
     keywords: value.keywords
@@ -119,7 +119,11 @@ function SiteForm({ initial, onSaved }: { initial: SiteSettingsInput; onSaved: (
       name: value.name,
       introduce: value.introduce,
       avatar: value.avatar || null,
-      socials: Object.fromEntries(socialKeys.map((s) => [s.key, value[s.key].trim()]).filter(([, v]) => v)),
+      socials: Object.fromEntries(
+        Object.entries(value.socials)
+          .map(([key, v]) => [key, v.trim()] as const)
+          .filter(([, v]) => v),
+      ),
     },
   })
   const form = useForm({
@@ -142,7 +146,12 @@ function SiteForm({ initial, onSaved }: { initial: SiteSettingsInput; onSaved: (
       }
     },
   })
-  const text = (name: string, label: string, hint?: string, area?: boolean) => (
+  const text = (
+    name: DeepKeysOfType<typeof defaultValues, string>,
+    label: string,
+    hint?: string,
+    area?: boolean,
+  ) => (
     <form.Field key={name} name={name}>
       {(f) => (
         <div className="grid gap-1.5">
@@ -188,7 +197,9 @@ function SiteForm({ initial, onSaved }: { initial: SiteSettingsInput; onSaved: (
             {text("name", "站长名字")}
             {text("introduce", "站长介绍", "显示在博客首页", true)}
             {text("avatar", "头像地址")}
-            <div className="grid gap-4 sm:grid-cols-2">{socialKeys.map((s) => text(s.key, s.label))}</div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {socialKeys.map((s) => text(`socials.${s.key}`, s.label))}
+            </div>
           </div>
           <form.Subscribe selector={(s) => s.errorMap.onDynamic}>
             {(error) =>

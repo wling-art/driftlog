@@ -1,5 +1,11 @@
 import { useState, type ReactNode } from "react"
-import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-query"
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryKey,
+  type UseQueryOptions,
+} from "@tanstack/react-query"
 import { revalidateLogic, useForm } from "@tanstack/react-form"
 import { toast } from "sonner"
 import type { z } from "zod"
@@ -11,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { PageHeader } from "@/routes/_app"
+import { PageHeader } from "@/components/page-header"
 import { messageOf } from "@driftlog/client"
 
 /** 通用管理页：左边表格，右边新建 / 编辑表单。nullable 字段的空字符串提交时换成 null */
@@ -32,6 +38,7 @@ export function CrudPage<R extends Row, S extends z.ZodType>({
   title,
   description,
   query,
+  invalidateAlso,
   create,
   update,
   remove,
@@ -45,6 +52,7 @@ export function CrudPage<R extends Row, S extends z.ZodType>({
   title: string
   description?: string
   query: Pick<UseQueryOptions<R[] | { items: R[] }, Error, R[], string[]>, "queryKey" | "queryFn">
+  invalidateAlso?: QueryKey
   create: (v: z.output<S>) => Promise<unknown>
   update?: (id: number, v: z.output<S>) => Promise<unknown>
   remove: (id: number) => Promise<unknown>
@@ -63,6 +71,7 @@ export function CrudPage<R extends Row, S extends z.ZodType>({
   })
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: query.queryKey })
+    if (invalidateAlso) void qc.invalidateQueries({ queryKey: invalidateAlso })
   }
   const [editing, setEditing] = useState<R | null>(null)
   const del = useMutation({

@@ -27,7 +27,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { api, categoriesQuery, type Category, unwrap } from "@/lib/api"
-import { PageHeader } from "../_app"
+import { PageHeader } from "@/components/page-header"
 
 export const Route = createFileRoute("/_app/categories")({ component: Categories })
 

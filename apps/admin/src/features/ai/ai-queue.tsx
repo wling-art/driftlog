@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
+import { messageOf } from "@driftlog/client"
 import { Loader2, RotateCw, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { queueQuery, refreshTranslations } from "@/features/translations/queries"
 import { api, formatTime, unwrap } from "@/lib/api"
 
 export const stateLabel: Record<string, string> = {
@@ -20,33 +22,20 @@ const jobLabel: Record<string, string> = {
   "comment.created": "评论处理",
 }
 
-const loadQueue = () => unwrap(api.admin.queue.get())
-
 /** AI 队列：翻译任务的状态、失败原因，可以重试或移除 */
 export function AiQueue() {
   const qc = useQueryClient()
-  const { data } = useQuery({
-    queryKey: ["ai-queue"],
-    queryFn: loadQueue,
-    // 有任务在跑时每 3 秒刷新
-    refetchInterval: (q) => {
-      const c = q.state.data?.counts
-      return c && c.active + c.queued > 0 ? 3000 : 15000
-    },
-  })
-  const refresh = () => {
-    void qc.invalidateQueries({ queryKey: ["ai-queue"] })
-    void qc.invalidateQueries({ queryKey: ["translations"] })
-  }
+  const { data } = useQuery(queueQuery)
+  const refresh = () => refreshTranslations(qc)
   const retry = useMutation({
     mutationFn: (id: string) => unwrap(api.admin.queue({ id }).retry.post()),
     onSuccess: refresh,
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e) => toast.error(messageOf(e)),
   })
   const remove = useMutation({
     mutationFn: (id: string) => unwrap(api.admin.queue({ id }).delete()),
     onSuccess: refresh,
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e) => toast.error(messageOf(e)),
   })
   const c = data?.counts
 

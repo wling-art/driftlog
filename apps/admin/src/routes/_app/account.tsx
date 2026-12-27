@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { auth, meQuery, siteQuery } from "@/lib/api"
-import { PageHeader } from "../_app"
+import { PageHeader } from "@/components/page-header"
 
 export const Route = createFileRoute("/_app/account")({ component: Account })
 

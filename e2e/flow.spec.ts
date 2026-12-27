@@ -44,7 +44,11 @@ test("后台：登录、实时预览、发布、编辑保存后立即重新打�
   await page.getByPlaceholder("hello-world").fill(slug)
   await page.getByRole("switch", { name: "发布" }).click()
   const save = page.getByRole("button", { name: /保存/ })
+  const published = page.waitForResponse(
+    (res) => res.request().method() === "POST" && new URL(res.url()).pathname === "/admin/entries",
+  )
   await save.click()
+  expect((await published).ok()).toBe(true)
   await expect(page.getByText("已保存并发布")).toBeVisible()
   await expect(page).toHaveURL(/\/entries\/\d+$/)
 

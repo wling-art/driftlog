@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { http, HttpResponse } from "msw"
-import { AiQueue } from "@/components/ai-queue"
+import { AiQueue } from "@/features/ai/ai-queue"
 import { API_URL } from "@/lib/api"
 import { queueHandler, type Queue } from "../mocks/handlers"
 

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { api, formatBytes, formatTime, unwrap } from "@/lib/api"
-import { PageHeader } from "../_app"
+import { PageHeader } from "@/components/page-header"
 
 export const Route = createFileRoute("/_app/files")({
   validateSearch: z.object({ orphan: z.boolean().default(false), page: z.number().int().min(1).default(1) }),

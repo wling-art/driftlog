@@ -26,8 +26,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { DataTable, features } from "@/components/data-table"
-import { api, blogPath, entriesKey, entryQuery, formatTime, statsQuery, unwrap } from "@/lib/api"
-import { PageHeader } from "../../_app"
+import { api, badgesQuery, blogPath, entriesKey, entryQuery, formatTime, statsQuery, unwrap } from "@/lib/api"
+import { PageHeader } from "@/components/page-header"
 
 export const Route = createFileRoute("/_app/entries/")({
   validateSearch: z.object({
@@ -63,6 +63,8 @@ function Entries() {
       qc.removeQueries({ queryKey: entryQuery(id).queryKey })
       void qc.invalidateQueries({ queryKey: entriesKey })
       void qc.invalidateQueries({ queryKey: statsQuery.queryKey })
+      void qc.invalidateQueries({ queryKey: ["admin-comments"] })
+      void qc.invalidateQueries({ queryKey: badgesQuery.queryKey })
     },
     onError: (e) => toast.error(`删除失败：${e.message}`),
   })

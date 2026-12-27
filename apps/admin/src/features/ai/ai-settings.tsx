@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
+import { translationsQuery } from "@/features/translations/queries"
 import { api, unwrap } from "@/lib/api"
 
 type Saved = Awaited<ReturnType<typeof load>>
@@ -44,7 +45,7 @@ export function AiCard() {
       initial={data}
       onSaved={() => {
         void qc.invalidateQueries({ queryKey: ["ai"] })
-        void qc.invalidateQueries({ queryKey: ["translations"] })
+        void qc.invalidateQueries({ queryKey: translationsQuery.queryKey })
       }}
     />
   )

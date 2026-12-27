@@ -6,10 +6,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Badge } from "@/components/ui/badge"
-import { stateLabel } from "@/components/ai-queue"
+import { stateLabel } from "@/features/ai/ai-queue"
 import { entryTypeLabel, type EntryType } from "@driftlog/client"
 import { api, formatBytes, statsQuery, unwrap } from "@/lib/api"
-import { PageHeader } from "../_app"
+import { PageHeader } from "@/components/page-header"
 
 export const Route = createFileRoute("/_app/")({ component: Dashboard })
 

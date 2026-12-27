@@ -39,7 +39,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar"
 import { Button } from "@/components/ui/button"
-import { auth, BLOG_URL, linksQuery, meQuery, statsQuery } from "@/lib/api"
+import { auth, badgesQuery, BLOG_URL, meQuery } from "@/lib/api"
 import { useTheme } from "@/lib/theme"
 
 export const Route = createFileRoute("/_app")({
@@ -98,13 +98,7 @@ const nav = [
 
 function Layout() {
   const { data: me } = useSuspenseQuery(meQuery)
-  const { data: stats } = useQuery(statsQuery)
-  const { data: pendingLinks } = useQuery({
-    ...linksQuery,
-    select: (links) => links.pending,
-    staleTime: 60_000,
-  })
-  const badges = { links: pendingLinks, comments: stats?.pendingComments }
+  const { data: badges } = useQuery(badgesQuery)
   const { theme, toggle } = useTheme()
   const navigate = useNavigate()
 
@@ -129,7 +123,7 @@ function Layout() {
               {"label" in g && <SidebarGroupLabel>{g.label}</SidebarGroupLabel>}
               <SidebarMenu>
                 {g.items.map((c) => {
-                  const badge = "badge" in c ? badges[c.badge] : undefined
+                  const badge = "badge" in c ? badges?.[c.badge] : undefined
                   return (
                     <SidebarMenuItem key={c.label}>
                       <SidebarMenuButton asChild tooltip={c.label}>
@@ -191,26 +185,5 @@ function Layout() {
         </div>
       </SidebarInset>
     </SidebarProvider>
-  )
-}
-
-/** 页头：标题、说明、右侧操作 */
-export function PageHeader({
-  title,
-  description,
-  actions,
-}: {
-  title: string
-  description?: string
-  actions?: React.ReactNode
-}) {
-  return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b pb-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
-      </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-    </div>
   )
 }
