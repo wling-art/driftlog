@@ -96,7 +96,12 @@ function MenuBody({ close }: { close: () => void }) {
         <ul className="start-recent">
           {recent.map((e) => (
             <li key={e.type + e.slug}>
-              <Link to={entryPath(e.type, e.slug)} onClick={close} className="start-recent-item">
+              <Link
+                to={entryPath(e.type, e.slug)}
+                state={{ pageTitle: e.title }}
+                onClick={close}
+                className="start-recent-item"
+              >
                 <span className="start-recent-title">{e.title}</span>
                 <time dateTime={formatDate(e.publishedAt)}>{formatDate(e.publishedAt).slice(5)}</time>
               </Link>

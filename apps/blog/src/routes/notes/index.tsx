@@ -41,6 +41,7 @@ function Notes() {
               key={t.id}
               to="/notes"
               search={{ topic: t.slug }}
+              state={{ pageTitle: t.name }}
               className="folder"
               title={t.introduce || t.name}
               activeOptions={{ includeSearch: true }}

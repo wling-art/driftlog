@@ -4,6 +4,29 @@
 
 /* 博客样式：正文（.prose）、Markdown 扩展语法、列表、评论、首页和各栏目 */
 
+@media (max-width: 760px) {
+  .desktop-area.has-toc .win {
+    --win-pad-x: var(--space-4);
+    --win-pad-y: var(--space-5);
+  }
+}
+#opening {
+  overflow-wrap: anywhere;
+}
+#opening [data-slot="skeleton"] {
+  animation-delay: var(--indicator-delay);
+}
+@media (prefers-reduced-motion: reduce) {
+  #opening [data-slot="skeleton"] {
+    animation: none;
+  }
+}
+:is(.entry-row, .archive-row):is(:active, [aria-current="page"]) .t,
+:is(.see-all, .article-end-link):is(:active, [aria-current="page"]) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* ── 正文 ── */
 .prose {
   overflow-wrap: anywhere;

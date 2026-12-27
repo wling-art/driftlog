@@ -506,6 +506,9 @@ body {
     page-in-move var(--duration-move) var(--ease-move) both,
     page-in-fade var(--duration-enter) var(--ease-enter) both;
 }
+.screen[data-entered] .wins {
+  animation: none;
+}
 .wins[data-enter="forward"] {
   --enter-from: 24px 0;
 }
@@ -971,7 +974,12 @@ a.pathbar-seg:hover {
 }
 @media (min-width: 1100px) {
   .desktop-area.has-toc {
-    grid-template-columns: 220px minmax(0, 1fr);
+    --toc-width: 220px;
+    grid-template-columns: var(--toc-width) minmax(0, 1fr);
+  }
+  .desktop-area.has-toc .wins {
+    grid-column: 2;
+    margin-left: max(0px, round(down, (100% - var(--wins-max) - var(--toc-width) - var(--space-4)) / 2, 1px));
   }
   .toc-panel {
     position: sticky;

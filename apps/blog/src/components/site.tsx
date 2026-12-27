@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react"
+import { useLayoutEffect, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
-import { Link, useRouter } from "@tanstack/react-router"
+import { Link, useLocation, useMatches, useRouter } from "@tanstack/react-router"
 import { messageOf } from "@driftlog/client"
 import {
   DesktopArea,
@@ -14,6 +14,7 @@ import {
   useScrollKeys,
 } from "@/components/boring"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useUI, type Crumb } from "@/lib/store"
 import { CommentsFloat, CommentsTaskItem } from "@/features/comments/comments-dock"
 import { AccountDialog } from "@/components/account"
@@ -31,17 +32,20 @@ const sectionName: Record<string, string> = {
   projects: "项目",
   says: "一言",
   friends: "友链",
+  about: "关于",
+  message: "留言板",
 }
 
 /** 按地址推断路径：/notes → 手记，/posts/x → 文章 / x */
-function guessCrumbs(pathname: string): Crumb[] {
+function guessCrumbs(pathname: string, title?: string): Crumb[] {
   const [, first, second] = pathname.split("/")
   if (!first) return [{ label: "首页" }]
-  const section = sectionName[first]
-  if (!section) return [{ label: decodeURIComponent(first) }]
-  return second
-    ? [{ label: section, to: `/${first}` }, { label: decodeURIComponent(second) }]
-    : [{ label: section }]
+  const section = Object.hasOwn(sectionName, first) && sectionName[first]
+  if (!section) return [{ label: title ?? decodeURIComponent(first) }]
+  const child = title ?? (second && decodeURIComponent(second))
+  return child && (first === "posts" || first === "notes")
+    ? [{ label: section, to: `/${first}` }, { label: child }]
+    : [{ label: title ?? section }]
 }
 
 /** 任务栏上的地址栏：⌂ › 手记 › 专栏 › 标题，中间各段可点 */
@@ -86,8 +90,18 @@ function PathBar() {
 export function AppShell({ children }: { children: ReactNode }) {
   useScrollKeys()
   const setSearchOpen = useUI((s) => s.setSearchOpen)
+  const page = useMatches({ select: (matches) => matches.at(-1) })
+  const id = page?.id
+  const pending = page?.status === "pending"
+  const [previewId, setPreviewId] = useState<string>()
+  // 记住已经入场的窗口，直到切换路由，避免填入正文时再播一次。
+  if (pending && previewId !== id) setPreviewId(id)
+  if (!pending && previewId && previewId !== id) setPreviewId(undefined)
   return (
-    <div data-slot="desktop" className="screen">
+    <div data-slot="desktop" className="screen" data-entered={!pending && previewId ? "" : undefined}>
+      <span className="sr-only" role="status">
+        {pending ? "正在打开页面" : ""}
+      </span>
       {children}
       <CommentsFloat />
       <AccountDialog />
@@ -127,7 +141,7 @@ export function SiteShell({
   children,
 }: {
   folders?: ReactNode
-  /** 左边一列放目录而不是图标 */
+  /** 左栏传 null 时只预留目录位置，避免正文到达后横移。 */
   toc?: ReactNode
   scene?: "read" | "show"
   banner?: ReactNode
@@ -139,15 +153,15 @@ export function SiteShell({
   const pathname = usePagePath()
   const setCrumbs = useUI((s) => s.setCrumbs)
   const crumbKey = JSON.stringify(crumbs ?? null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const parsed: Crumb[] | null = JSON.parse(crumbKey)
     setCrumbs(parsed)
     return () => setCrumbs(null)
   }, [crumbKey, setCrumbs])
   return (
     <DesktopProvider key={pathname}>
-      <DesktopArea data-scene={scene} className={toc ? "has-toc" : undefined}>
-        {toc ?? <Folders>{folders}</Folders>}
+      <DesktopArea data-scene={scene} className={toc !== undefined ? "has-toc" : undefined}>
+        {toc !== undefined ? toc : <Folders>{folders}</Folders>}
         <PageWindows banner={banner} aside={aside}>
           {children}
         </PageWindows>
@@ -194,7 +208,7 @@ export function EntryList({ items }: { items: EntryCard[] }) {
         const group = e.type === "note" ? e.topic?.name : e.category?.name
         return (
           <li key={e.id}>
-            <Link to={entryPath(e.type, e.slug)} className="entry-row">
+            <Link to={entryPath(e.type, e.slug)} state={{ pageTitle: e.title }} className="entry-row">
               <span className="t">
                 {e.pinned && <span className="pixel-1 mr-2">[置顶]</span>}
                 {e.title}
@@ -254,7 +268,7 @@ export function Archive({ items, type }: { items: ArchiveItem[]; type: "post" | 
           <ul className="archive-list">
             {list.map(({ item: it, date }) => (
               <li key={it.slug}>
-                <Link to={entryPath(type, it.slug)} className="archive-row">
+                <Link to={entryPath(type, it.slug)} state={{ pageTitle: it.title }} className="archive-row">
                   <time dateTime={date}>{date.slice(5)}</time>
                   <span className="t">{it.title}</span>
                   {type === "note" && (it.topic || it.mood || it.weather) && (
@@ -267,6 +281,36 @@ export function Archive({ items, type }: { items: ArchiveItem[]; type: "post" | 
         </section>
       ))}
     </div>
+  )
+}
+
+export function PendingPage() {
+  const { pathname, state } = useLocation()
+  const params = useMatches({ select: (matches) => matches.at(-1)?.params })
+  const slug = params && "slug" in params ? params.slug : undefined
+  const crumbs = guessCrumbs(pathname, state.pageTitle)
+  const parent = crumbs.at(-2)
+  const file = pathname === "/thinking" ? "thinking.log" : pathname === "/says" ? "says.txt" : undefined
+  const name = slug ? `${slug}.md` : (file ?? `${pathname.slice(1)}/`)
+  const read = slug || file || pathname === "/notes"
+  return (
+    <SiteShell scene={read ? "read" : undefined} crumbs={crumbs} toc={slug ? null : undefined}>
+      <Window
+        id="opening"
+        name={name}
+        title={crumbs.at(-1)?.label}
+        lead={pathname !== "/" && <BackLink to={parent?.to ?? "/"} label={parent?.label ?? "首页"} />}
+        closable={false}
+        rule="// 正在打开…"
+      >
+        <div aria-busy="true" aria-hidden="true" inert className="grid gap-(--space-4)">
+          <Skeleton className="h-3 w-11/12" />
+          <Skeleton className="h-3" />
+          <Skeleton className="h-3 w-3/4" />
+          <Skeleton className="h-3 w-1/2" />
+        </div>
+      </Window>
+    </SiteShell>
   )
 }
 

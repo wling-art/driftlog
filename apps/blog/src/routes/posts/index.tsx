@@ -48,6 +48,7 @@ function Posts() {
               key={c.id}
               to="/posts"
               search={{ category: c.slug }}
+              state={{ pageTitle: c.name }}
               className="folder"
               activeOptions={{ includeSearch: true }}
             >

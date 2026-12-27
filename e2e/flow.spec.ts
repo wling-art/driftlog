@@ -19,6 +19,15 @@ test.beforeEach(async ({ context }) => {
   })
 })
 
+async function holdRequest(page: Page, url: string) {
+  const gate = Promise.withResolvers<void>()
+  await page.route(url, async (route) => {
+    await gate.promise
+    await route.fallback()
+  })
+  return gate.resolve
+}
+
 async function login(page: Page, { admin, email, password }: NonNullable<typeof write>) {
   await page.goto(admin)
   await expect(page).toHaveURL(/\/login/)
@@ -69,20 +78,32 @@ test("博客：首页、文章、目录、评论", async ({ page }) => {
   // 时钟出现 = 已水合；开始菜单能打开，Esc 收起
   await expect(page.locator("time.clock")).toBeVisible()
   await page.getByRole("button", { name: "开始菜单" }).click()
-  await expect(page.locator(".start-menu").getByRole("link", { name: /手记/ })).toBeVisible()
+  await expect(
+    page.getByRole("navigation", { name: "栏目" }).getByRole("link", { name: /手记/ }),
+  ).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(page.locator(".start-menu")).toHaveCount(0)
   // 桌面图标「文章」进文章栏目
   await page.getByRole("navigation", { name: "本页目录" }).getByRole("link", { name: "文章" }).click()
-  await expect(page).toHaveURL(/\/posts$/)
+  await expect(page.locator("#posts")).toBeVisible()
 
   if (!write) return
-  await page.goto(`${BLOG}/posts/${slug}`)
-  await expect(page.getByRole("heading", { level: 2, name: "端到端测试" })).toBeVisible()
+  const release = await holdRequest(page, `**/entries/slug/${slug}?*`)
+  let left: number
+  try {
+    await page.locator(`.archive-row[href="/posts/${slug}"]`).click()
+    await expect(page.locator("#opening-title")).toHaveText("端到端测试")
+    left = await page.locator("#opening-title").evaluate((el) => el.getBoundingClientRect().left)
+    await expect(page.locator("#article")).toBeHidden()
+  } finally {
+    release()
+  }
+  await expect(page.locator("#article-title")).toHaveText("端到端测试")
   // 文章目录
   await expect(
     page.getByRole("navigation", { name: "文章目录" }).getByRole("link", { name: "小标题" }),
   ).toBeVisible()
+  expect(await page.locator("#article-title").evaluate((el) => el.getBoundingClientRect().left)).toBe(left)
   // 任务栏路径
   await expect(page.getByRole("navigation", { name: "你在这里" })).toContainText("端到端测试")
 
@@ -146,30 +167,29 @@ test("博客：回复时按 Esc 只取消回复，保留内容；再按 Esc 收�
   await expect(task).toBeFocused()
 })
 
-test("博客：归档加载期间保留原窗口，只在新页面就绪后切换", async ({ page }) => {
-  const gate = Promise.withResolvers<void>()
-  await page.route("**/entries/index?*", async (route) => {
-    await gate.promise
-    await route.continue()
-  })
+test("博客：打开归档不重建首页，请求未完成就能看到目标窗口", async ({ page }) => {
+  const release = await holdRequest(page, "**/entries/index?*")
   await page.goto(BLOG)
   await expect(page.locator("time.clock")).toBeVisible()
   const home = page.locator("#hello")
   const posts = page.locator('.folders a[href="/posts"]')
   const close = home.getByRole("button", { name: "关闭「about.me」" })
-  const originalWidth = await home.evaluate((el) => el.clientWidth)
   await close.press("Alt+Shift+ArrowLeft")
-  const width = await home.evaluate((el) => el.clientWidth)
-  expect(width).toBeLessThan(originalWidth)
+  const width = await home.evaluate((el) => el.style.width)
+  expect(width).toMatch(/px$/)
+  const opening = page.locator("#opening")
   try {
     await posts.click()
     await expect(posts).toHaveAttribute("aria-current", "page")
-    expect(await home.evaluate((el) => el.clientWidth)).toBe(width)
-    await expect(page.locator(".pathbar-last")).toHaveText(/首页/)
+    expect(await home.evaluate((el) => el.style.width)).toBe(width)
+    await expect(opening.getByRole("heading", { name: "文章" })).toBeVisible()
+    await expect(home).toBeHidden()
+    await expect(page.locator(".pathbar-last")).toHaveText(/文章/)
   } finally {
-    gate.resolve()
+    release()
   }
   await expect(page.locator("#posts")).toBeVisible()
+  await expect(opening).toHaveCount(0)
   await expect(page.locator(".pathbar-last")).toHaveText(/文章/)
 })
 
@@ -215,12 +235,23 @@ test("博客：归档不分页；文章标题栏 ‹ › 和方向键翻篇", as
 
   // 打开第二篇：标题栏有 ‹ ›，→ 去下一篇（归档里上面那一行）
   const newer = await rows.nth(0).getAttribute("href")
+  const title = await rows.first().locator(".t").innerText()
   await rows.nth(1).click()
   await expect(page.locator("time.clock")).toBeVisible()
   await expect(page.getByRole("link", { name: /^上一篇文章：/ })).toBeVisible()
   await expect(page.getByRole("link", { name: /^下一篇文章：/ })).toHaveAttribute("href", newer!)
-  await page.keyboard.press("ArrowRight")
+  const release = await holdRequest(page, "**/entries/slug/*")
+  try {
+    await page.keyboard.press("ArrowRight")
+    await expect(page.locator("#opening-title")).toHaveText(title)
+    await expect(page.locator("#comments-task")).toBeHidden()
+  } finally {
+    release()
+  }
   await expect(page).toHaveURL(new RegExp(`${newer}$`))
+  await expect(page.locator("#opening")).toHaveCount(0)
+  await expect(page.locator("#article-title")).toHaveText(title)
+  await expect(page.locator("#comments-task")).toBeVisible()
 })
 
 test("博客：404 有出路", async ({ page }) => {

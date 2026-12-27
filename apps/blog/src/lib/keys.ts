@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react"
+import { useLayoutEffect, useRef } from "react"
 import { useMatches, useNavigate } from "@tanstack/react-router"
 
 // 地址栏在加载开始时就会变化，桌面应跟随当前实际显示的路由。
@@ -18,17 +18,17 @@ export function takeDirection(): Direction | null {
   return pending && performance.now() - pending.at < 1000 ? pending.dir : null
 }
 
-type Target = { to: string; search?: Record<string, string> } | null
+type Target = { to: string; search?: Record<string, string>; title?: string } | null
 
 /** ← → 翻页，Esc 回上一级；忽略输入框、弹窗和带修饰键的按键 */
 export function useArrowNav(prev: Target, next: Target, up: Target = null) {
   const navigate = useNavigate()
-  // 监听器只挂一次，按键时读 ref 里的最新目标
+  // Suspense 隐藏旧页面时也要解绑按键，否则 Esc 会先命中旧的上级。
   const targets = useRef({ prev, next, up })
   useLayoutEffect(() => {
     targets.current = { prev, next, up }
   })
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
       if (
@@ -43,7 +43,7 @@ export function useArrowNav(prev: Target, next: Target, up: Target = null) {
       if (!dir || !to) return
       e.preventDefault()
       markDirection(dir)
-      void navigate(to)
+      void navigate({ ...to, state: { pageTitle: to.title } })
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)

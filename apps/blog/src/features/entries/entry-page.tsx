@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useLayoutEffect } from "react"
 import { Link } from "@tanstack/react-router"
 import { toast } from "sonner"
 import { useQuery } from "@tanstack/react-query"
@@ -43,10 +43,10 @@ export function EntryPage({ entry: e }: { entry: Entry }) {
     e.views > 0 && `${e.views} 次阅读`,
   ].filter(Boolean)
 
-  // 在任务栏登记本页评论
+  // Suspense 隐藏旧文章时就撤下它的评论入口，不等到卸载。
   const setComments = useUI((s) => s.setComments)
   const setCommentsOpen = useUI((s) => s.setCommentsOpen)
-  useEffect(() => {
+  useLayoutEffect(() => {
     setComments({ entryId: e.id, title: e.title })
     return () => setComments(null)
   }, [e.id, e.title, setComments])
@@ -60,11 +60,7 @@ export function EntryPage({ entry: e }: { entry: Entry }) {
   useArrowNav(prev, next)
 
   return (
-    <SiteShell
-      scene="read"
-      crumbs={crumbsOf(e)}
-      toc={e.toc.length > 1 ? <TocPanel items={e.toc} /> : undefined}
-    >
+    <SiteShell scene="read" crumbs={crumbsOf(e)} toc={e.toc.length > 1 ? <TocPanel items={e.toc} /> : null}>
       <Window
         id="article"
         name={`${e.slug}.md`}
@@ -120,6 +116,7 @@ export function EntryPage({ entry: e }: { entry: Entry }) {
                 key={t}
                 to="/posts"
                 search={{ tag: t }}
+                state={{ pageTitle: `#${t}` }}
                 className="pixel-1 rounded-[4px] border border-input bg-surface px-2 py-1 hover:bg-foreground hover:text-background"
               >
                 #{t}
@@ -149,7 +146,12 @@ export function EntryPage({ entry: e }: { entry: Entry }) {
               ← {type === "page" ? "回首页" : `全部${up.label}`}
             </Link>
             {next ? (
-              <Link to={next.to} onClick={() => markDirection("forward")} className="article-end-link">
+              <Link
+                to={next.to}
+                state={{ pageTitle: next.title }}
+                onClick={() => markDirection("forward")}
+                className="article-end-link"
+              >
                 下一篇：{next.title} →
               </Link>
             ) : (
@@ -185,6 +187,7 @@ function BarNav({
       <TooltipTrigger asChild>
         <Link
           to={target.to}
+          state={{ pageTitle: target.title }}
           rel={dir}
           onClick={() => markDirection(dir === "prev" ? "back" : "forward")}
           className="win-btn"
