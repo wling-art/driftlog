@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useRouterState } from "@tanstack/react-router"
 import { toast } from "sonner"
 import { wsEvent } from "@driftlog/client"
+import { commentsQuery, invalidateEntryLists } from "./api"
 import { site, entryPath } from "./site"
 import { useUI } from "./store"
 
@@ -33,9 +34,9 @@ export function useRealtime() {
         const e = parsed.data
         if (e.type === "online") setOnline(e.count, e.pages)
         else if (e.type === "comment.created")
-          void qc.invalidateQueries({ queryKey: ["comments", e.entryId] })
+          void qc.invalidateQueries({ queryKey: commentsQuery(e.entryId).queryKey })
         else if (e.type === "entry.published") {
-          void qc.invalidateQueries({ queryKey: ["entries"] })
+          void invalidateEntryLists(qc, e.entryType)
           toast(`刚发布：${e.title}`, {
             action: { label: "去看看", onClick: () => location.assign(entryPath(e.entryType, e.slug)) },
           })

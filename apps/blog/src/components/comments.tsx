@@ -209,7 +209,7 @@ function Composer({
         formApi.reset()
         setEngaged(false)
         onCancelReply()
-        await qc.invalidateQueries({ queryKey: ["comments", entryId] })
+        await qc.invalidateQueries({ queryKey: commentsQuery(entryId).queryKey })
         toast(
           value.private
             ? "悄悄话送到了，只有站长看得到 ✓"
@@ -228,7 +228,6 @@ function Composer({
   const askIdentity = !identity && (engaged || hasText)
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape" && replyTo) return onCancelReply()
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
       e.preventDefault()
       void form.handleSubmit()
@@ -240,6 +239,12 @@ function Composer({
       noValidate
       className="c-composer"
       aria-label="写评论"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && replyTo) {
+          e.preventDefault()
+          onCancelReply()
+        }
+      }}
       onSubmit={(e) => {
         e.preventDefault()
         void form.handleSubmit()

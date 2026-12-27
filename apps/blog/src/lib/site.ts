@@ -29,11 +29,8 @@ export const graphemes = (s: string) => Array.from(segmenter.segment(s), (g) => 
 /** 头像里显示的首字 */
 export const initialOf = (name: string) => graphemes(name.trim())[0]?.toUpperCase() ?? "?"
 
-export type EntryType = "post" | "note" | "page"
-export const typeLabel: Record<EntryType, string> = { post: "文章", note: "手记", page: "页面" }
-/** 前台地址：/posts/x、/notes/x、/x */
-export const entryPath = (type: EntryType, slug: string) =>
-  type === "page" ? `/${slug}` : `/${type}s/${slug}`
+export { entryPath, entryTypeLabel as typeLabel, type EntryType } from "@driftlog/client"
+
 export const readingMinutes = (html: string) =>
   Math.max(1, Math.round(html.replace(/<[^>]+>/g, "").length / 400))
 

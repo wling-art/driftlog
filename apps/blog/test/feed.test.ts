@@ -1,6 +1,6 @@
 import { expect, mock, test } from "bun:test"
 
-const entries = [
+const recent = [
   {
     type: "post",
     slug: "a&b",
@@ -21,22 +21,33 @@ const entries = [
     updatedAt: "2026-01-03T00:00:00.000Z",
     publishedAt: null,
   },
+]
+const metadata = [
+  ...recent.map(({ type, slug, title, publishedAt, updatedAt }) => ({
+    type,
+    slug,
+    title,
+    publishedAt,
+    updatedAt,
+  })),
   {
     type: "page",
     slug: "about",
     title: "关于",
-    html: "<p>p</p>",
-    excerpt: "p",
-    summary: null,
     updatedAt: "2026-01-04T00:00:00.000Z",
     publishedAt: null,
   },
 ]
 const ok = (data: unknown) => Promise.resolve({ data, error: null })
+const feed = mock(() => ok(recent))
+const getMetadata = mock((): Promise<unknown> => ok(metadata))
 
 await mock.module("../src/lib/api", () => ({
   api: {
-    entries: { feed: { get: () => ok(entries) } },
+    entries: {
+      feed: { get: feed },
+      metadata: { get: getMetadata },
+    },
     site: { get: () => ok({ title: "站名", description: "描述", owner: { name: "作者" } }) },
   },
 }))
@@ -45,7 +56,9 @@ const { atom, rss, sitemap } = await import("../src/server/feed")
 const { site } = await import("../src/lib/site")
 
 test("sitemap 列出固定页面和全部内容，地址转义", async () => {
+  feed.mockClear()
   const xml = await (await sitemap()).text()
+  expect(feed).not.toHaveBeenCalled()
   for (const p of ["/posts", "/notes", "/projects", "/friends", "/thinking", "/says"])
     expect(xml).toContain(`<loc>${site.url}${p}</loc>`)
   expect(xml).toContain(`<loc>${site.url}/posts/a&amp;b</loc>`)
@@ -53,13 +66,32 @@ test("sitemap 列出固定页面和全部内容，地址转义", async () => {
   expect(xml).toContain(`<loc>${site.url}/about</loc>`)
 })
 
-test("RSS 不含独立页面，标题转义，正文里的 ]]> 不会提前结束 CDATA", async () => {
+test("RSS 和 Atom 都只请求最近的订阅内容", async () => {
+  for (const render of [rss, atom]) {
+    feed.mockClear()
+    await render()
+    expect(feed).toHaveBeenCalledTimes(1)
+    expect(feed).toHaveBeenCalledWith({ query: { scope: "recent" } })
+  }
+})
+
+test("RSS 标题转义，正文里的 ]]> 不会提前结束 CDATA", async () => {
   const res = await rss()
   expect(res.headers.get("content-type")).toStartWith("application/rss+xml")
   const xml = await res.text()
   expect(xml).toContain("<title>A &amp; &lt;B&gt;</title>")
   expect(xml).toContain("<![CDATA[<p>x ]]]]><![CDATA[> y</p>]]>")
+})
+
+test("旧 API 没有元数据接口、忽略订阅筛选时仍保留站点地图和订阅范围", async () => {
+  getMetadata.mockResolvedValueOnce({ data: null, error: { status: 404, value: "NOT_FOUND" } })
+  const full = [metadata[2], ...Array.from({ length: 31 }, () => recent[0])]
+  feed.mockImplementationOnce(() => ok(full))
+  expect(await (await sitemap()).text()).toContain("/about</loc>")
+  feed.mockImplementationOnce(() => ok(full))
+  const xml = await (await rss()).text()
   expect(xml).not.toContain("关于")
+  expect(xml.match(/<item>/g)).toHaveLength(30)
 })
 
 test("Atom 的摘要优先用 AI 摘要", async () => {

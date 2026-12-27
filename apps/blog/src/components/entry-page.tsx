@@ -204,7 +204,7 @@ function BarNav({
 /** 详情页 loader：404 时查旧 slug，找到就 301 到新地址，否则 notFound */
 export async function loadEntry(qc: QueryClient, type: EntryType, slug: string, lang?: string) {
   try {
-    return await qc.ensureQueryData(entryQuery(type, slug, lang))
+    return await qc.fetchQuery(entryQuery(type, slug, lang))
   } catch (e) {
     if (!isNotFound(e)) throw e
     const moved = await unwrap(api.entries.resolve.get({ query: { type, slug } })).catch((err) => {

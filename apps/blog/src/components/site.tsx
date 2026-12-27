@@ -172,24 +172,25 @@ function PageWindows({ aside, children }: { aside?: ReactNode; children: ReactNo
 export function EntryList({ items }: { items: EntryCard[] }) {
   return (
     <ul className="entry-list">
-      {items.map((e) => (
-        <li key={e.id}>
-          <Link to={entryPath(e.type, e.slug)} className="entry-row">
-            <span className="t">
-              {e.pinned && <span className="pixel-1 mr-2">[置顶]</span>}
-              {e.title}
-            </span>
-            <time dateTime={formatDate(e.publishedAt ?? e.createdAt)}>
-              {formatDate(e.publishedAt ?? e.createdAt)}
-            </time>
-            {(e.summary || e.excerpt) && (
-              <span className="muted col-span-2 line-clamp-2 text-(length:--text-sm)">
-                {e.summary ?? e.excerpt}
+      {items.map((e) => {
+        const date = formatDate(e.publishedAt ?? e.createdAt)
+        return (
+          <li key={e.id}>
+            <Link to={entryPath(e.type, e.slug)} className="entry-row">
+              <span className="t">
+                {e.pinned && <span className="pixel-1 mr-2">[置顶]</span>}
+                {e.title}
               </span>
-            )}
-          </Link>
-        </li>
-      ))}
+              <time dateTime={date}>{date}</time>
+              {(e.summary || e.excerpt) && (
+                <span className="muted col-span-2 line-clamp-2 text-(length:--text-sm)">
+                  {e.summary ?? e.excerpt}
+                </span>
+              )}
+            </Link>
+          </li>
+        )
+      })}
     </ul>
   )
 }
@@ -205,12 +206,14 @@ type ArchiveItem = {
 
 /** 归档：按年份分组，不分页；手记显示为时间线 */
 export function Archive({ items, type }: { items: ArchiveItem[]; type: "post" | "note" }) {
-  const years = new Map<string, ArchiveItem[]>()
-  for (const it of items) {
-    const y = formatDate(it.publishedAt).slice(0, 4)
-    const list = years.get(y)
-    if (list) list.push(it)
-    else years.set(y, [it])
+  const years = new Map<string, { item: ArchiveItem; date: string }[]>()
+  for (const item of items) {
+    const date = formatDate(item.publishedAt)
+    const year = date.slice(0, 4)
+    const row = { item, date }
+    const list = years.get(year)
+    if (list) list.push(row)
+    else years.set(year, [row])
   }
   return (
     <div className="archive" data-timeline={type === "note" || undefined}>
@@ -221,10 +224,10 @@ export function Archive({ items, type }: { items: ArchiveItem[]; type: "post" | 
             <span className="muted"> · {list.length} 篇</span>
           </h3>
           <ul className="archive-list">
-            {list.map((it) => (
+            {list.map(({ item: it, date }) => (
               <li key={it.slug}>
                 <Link to={entryPath(type, it.slug)} className="archive-row">
-                  <time dateTime={formatDate(it.publishedAt)}>{formatDate(it.publishedAt).slice(5)}</time>
+                  <time dateTime={date}>{date.slice(5)}</time>
                   <span className="t">{it.title}</span>
                   {type === "note" && (it.topic || it.mood || it.weather) && (
                     <span className="m">{[it.topic, it.mood, it.weather].filter(Boolean).join(" · ")}</span>

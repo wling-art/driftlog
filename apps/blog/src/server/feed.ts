@@ -1,4 +1,4 @@
-import { unwrap } from "@driftlog/client"
+import { ApiError, unwrap } from "@driftlog/client"
 import { api } from "@/lib/api"
 import { entryPath, site } from "@/lib/site"
 
@@ -10,9 +10,19 @@ async function info() {
   return unwrap(api.site.get())
 }
 
+// 博客和 API 独立发布，旧 API 没有 metadata 且会忽略 scope。
+export async function entryMetadata() {
+  try {
+    return await unwrap(api.entries.metadata.get())
+  } catch (error) {
+    if (!(error instanceof ApiError && error.status === 404)) throw error
+    return unwrap(api.entries.feed.get())
+  }
+}
+
 async function items() {
-  const all = await unwrap(api.entries.feed.get())
-  return all
+  const recent = await unwrap(api.entries.feed.get({ query: { scope: "recent" } }))
+  return recent
     .filter((e) => e.type !== "page")
     .slice(0, 30)
     .map((e) => ({ ...e, link: `${site.url}${entryPath(e.type, e.slug)}` }))
@@ -63,7 +73,7 @@ ${list
 }
 
 export async function sitemap() {
-  const all = await unwrap(api.entries.feed.get())
+  const all = await entryMetadata()
   const urls = [
     { loc: site.url, lastmod: all[0]?.updatedAt },
     { loc: `${site.url}/posts` },

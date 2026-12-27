@@ -1,4 +1,4 @@
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query"
+import { queryOptions, useSuspenseQuery, type QueryClient } from "@tanstack/react-query"
 import { ApiError, createClient, unwrap } from "@driftlog/client"
 import { site, type EntryType } from "./site"
 
@@ -18,15 +18,23 @@ export const entryQuery = (type: EntryType, slug: string, lang?: string) =>
     queryFn: () => unwrap(api.entries.slug({ slug }).get({ query: { type, lang } })),
   })
 
+const indexKey = (type: EntryType) => ["index", type] as const
+
 /** 归档：某类的全部条目，可按分类、标签、专栏筛 */
 export const indexQuery = (
   type: EntryType,
   filter: { category?: string; tag?: string; topic?: string } = {},
 ) =>
   queryOptions({
-    queryKey: ["index", type, filter],
+    queryKey: [...indexKey(type), filter],
     queryFn: () => unwrap(api.entries.index.get({ query: { type, ...filter } })),
   })
+
+export const invalidateEntryLists = (qc: QueryClient, type: EntryType) =>
+  Promise.all([
+    qc.invalidateQueries({ queryKey: entriesQuery(type).queryKey }),
+    qc.invalidateQueries({ queryKey: indexKey(type) }),
+  ])
 
 export const siteQuery = () =>
   queryOptions({ queryKey: ["site"], queryFn: () => unwrap(api.site.get()), staleTime: 600_000 })

@@ -1,11 +1,5 @@
 import { expect, test } from "bun:test"
-import { entryPath, formatDate, graphemes, initialOf, readingMinutes, timeAgo } from "../src/lib/site"
-
-test("前台地址：文章和手记在目录下，页面在根", () => {
-  expect(entryPath("post", "hello")).toBe("/posts/hello")
-  expect(entryPath("note", "12")).toBe("/notes/12")
-  expect(entryPath("page", "about")).toBe("/about")
-})
+import { formatDate, graphemes, initialOf, readingMinutes, timeAgo } from "../src/lib/site"
 
 test("阅读时长按 400 字一分钟算，不含标签，至少一分钟", () => {
   expect(readingMinutes("<p>短</p>")).toBe(1)
