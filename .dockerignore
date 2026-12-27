@@ -1,0 +1,15 @@
+*
+!package.json
+!bun.lock
+!bunfig.toml
+!apps/
+apps/*
+!apps/*/
+apps/*/*
+!apps/*/package.json
+!apps/server/src/
+!packages/
+**/node_modules
+**/dist
+**/data
+**/.env*

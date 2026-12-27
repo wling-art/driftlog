@@ -1,5 +1,11 @@
 {
   "printWidth": 110,
   "semi": false,
-  "ignorePatterns": ["apps/*/src/routeTree.gen.ts", "**/storybook-static", "**/.storybook/public"]
+  "ignorePatterns": [
+    "data",
+    "dumps",
+    "apps/*/src/routeTree.gen.ts",
+    "**/storybook-static",
+    "**/.storybook/public"
+  ]
 }

@@ -1,12 +1,11 @@
 {
-  "name": "driftlog-web",
+  "name": "driftlog",
   "private": true,
   "license": "AGPL-3.0-only",
   "workspaces": {
     "packages": [
       "apps/*",
-      "core/packages/*",
-      "core/apps/*"
+      "packages/*"
     ],
     "catalog": {
       "zod": "^4.6.5",
@@ -48,11 +47,17 @@
     "dev:admin": "bun --filter @driftlog/admin dev",
     "dev:api": "bun --filter @driftlog/server dev",
     "build": "bun --filter './apps/*' build",
-    "typecheck": "bun check -p e2e && bun --filter './apps/*' typecheck",
-    "lint": "oxlint apps e2e",
-    "format": "bun fmt apps e2e",
-    "format:check": "bun fmt --check apps e2e",
-    "test": "bun test --parallel",
+    "build:api": "bun --filter @driftlog/server build",
+    "build:web": "bun --filter @driftlog/blog --filter @driftlog/admin build",
+    "db:generate": "bun --filter @driftlog/db generate",
+    "db:migrate": "bun --filter @driftlog/db migrate",
+    "typecheck": "bun check && bun check -p e2e && bun --filter './apps/*' typecheck",
+    "lint": "oxlint apps packages e2e playwright.config.ts",
+    "format": "bun fmt .",
+    "format:check": "bun fmt --check .",
+    "test": "bun run test:core && bun run test:web",
+    "test:core": "bun test ./apps/server/test ./packages",
+    "test:web": "bun test --parallel ./apps/blog/test",
     "e2e": "playwright test",
     "deploy": "bun --filter @driftlog/blog --filter @driftlog/admin deploy",
     "storybook": "bun --filter @driftlog/blog --filter @driftlog/admin storybook",

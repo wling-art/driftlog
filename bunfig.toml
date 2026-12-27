@@ -2,5 +2,5 @@
 linker = "isolated"
 
 [test]
-# Playwright 用例和子模块 core 的测试不归 bun test
-pathIgnorePatterns = ["**/e2e/**", "core/**"]
+pathIgnorePatterns = ["**/e2e/**", "**/storybook-static/**", "**/data/**", "**/dumps/**"]
+preload = ["./apps/server/test/setup.ts"]

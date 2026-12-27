@@ -5,7 +5,11 @@ dist
 .nitro
 .tanstack
 .env
-.env.local
+.env.*
+!.env.example
+data/
+dumps/
+CLAUDE.local.md
 *.tsbuildinfo
 test-results
 playwright-report

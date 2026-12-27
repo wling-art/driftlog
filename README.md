@@ -1,78 +1,145 @@
-# driftlog-web
+# Driftlog
 
-Driftlog 的博客前台和管理后台。服务端在 [driftlog-core](../core)（以 git submodule 的形式放在 `core/`）。结构参考 [Shiro](https://github.com/Innei/Shiro)。
+Driftlog 是一个个人博客系统。博客前台是一张低饱和度的桌面，管理后台提供 Markdown 编辑、评论审核和站点管理。三个应用和共享包在同一个 Bun workspace 里，Eden Treaty 直接从服务端源码推导接口类型。项目结构参考 [mx-space/core](https://github.com/mx-space/core) 和 [Shiro](https://github.com/Innei/Shiro)。
 
+```text
+apps/blog          TanStack Start（SSR）+ boring-ui
+apps/admin         Vite SPA + shadcn/ui
+apps/server        Elysia API、Better Auth、BullMQ、Meilisearch、WebSocket、文件与备份
+packages/schema    Zod 4，服务端校验、OpenAPI 和前后台表单共用
+packages/db        Drizzle 表结构与迁移（bun-sql）
+packages/markdown  unified 渲染管线和自定义 micromark 语法
+packages/client    Eden Treaty 客户端
+e2e/               Playwright 浏览器测试
 ```
-apps/blog    博客前台：TanStack Start（SSR）+ boring-ui「低饱桌面」
-apps/admin   管理后台：Vite SPA + shadcn/ui，Vercel 控制台风格
-core/        submodule → driftlog-core（Eden 客户端、Zod schema、Markdown 管线都从这里来）
-e2e/         Playwright
-```
-
-`core/` 里的包直接列在本仓库的 Bun workspaces 里，所以 Eden Treaty 的类型直接来自服务端源码，改了接口两边一起类型检查。
 
 ## 本地开发
 
+安装 Bun（版本参考仓库 CI），启动 PostgreSQL 18、Valkey 或 Redis、Meilisearch（默认端口 7700），并在本机创建空数据库 `driftlog`。备份和服务端测试还需要 `pg_dump`。
+
+以下复制命令只用于首次配置，不要覆盖已有文件。开发配置放在各应用目录，根目录的 `.env` 留给独立的 Compose 部署。**开发 API 可能连接真实数据，不能当作测试服务。** 从根目录运行 `bun run db:migrate` 不会加载 `apps/server/.env`，默认连接 `postgres://postgres@localhost:5432/driftlog`。要迁移其他本机库，显式传入 `DATABASE_URL`；执行前确认当前环境没有指向真实库的同名变量。
+
 ```bash
-git submodule update --init
+git clone https://github.com/wling-art/driftlog.git
+cd driftlog
 bun install
+cp .env.example apps/server/.env
 cp apps/blog/.env.example apps/blog/.env
 cp apps/admin/.env.example apps/admin/.env
-cp core/.env.example core/apps/server/.env
-bun --filter @driftlog/db migrate   # 第一次跑
-bun run dev            # API :3900 · 博客 :5173 · 后台 :5174，一个终端里一起起
+bun run db:migrate
+bun run dev
 ```
 
-`bun run dev` 跑的是 `core/` 这个 submodule 里的 API。要改服务端，就直接在 `web/core` 里改、提交、推送（它本身是个完整的 git 仓库）。只想单独起某一个：`bun run dev:api` / `dev:blog` / `dev:admin`。
+| 应用 | 地址                                                              | 单独启动            |
+| ---- | ----------------------------------------------------------------- | ------------------- |
+| 博客 | http://localhost:5173                                             | `bun run dev:blog`  |
+| 后台 | http://localhost:5174                                             | `bun run dev:admin` |
+| API  | http://localhost:3900（[OpenAPI](http://localhost:3900/openapi)） | `bun run dev:api`   |
 
-## 检查
+修改 `packages/db/src/schema.ts` 后，用 `bun run db:generate` 生成迁移，检查 SQL 再运行 `bun run db:migrate`。
+
+### 初始化站长
+
+**先在未对外开放的新实例上注册站长。** 第一个通过邮箱注册的人是唯一站长，之后关闭邮箱注册。以下示例适用于本机新库，请替换邮箱、密码和名字：
 
 ```bash
-bun run typecheck      # bun check
-bun run lint           # oxlint
-bun run format         # bun fmt
-bun run test           # bun test
-bun run storybook      # 组件目录：博客 :6006、后台 :6007
-bun run e2e            # 不设站长凭据时只跑 Playwright 只读检查
+curl -X POST http://localhost:3900/api/auth/sign-up/email \
+  -H 'Content-Type: application/json' -H 'Origin: http://localhost:5174' \
+  -d '{"email":"me@example.com","password":"请换成自己的长密码","name":"我"}'
+```
+
+站长可以在后台使用邮箱密码、Passkey 或已关联的第三方账号登录。读者只能通过 GitHub 或 Google 登录，也可以访客身份评论。服务端配置对应的 `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` 或 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` 后，博客才显示相应按钮。
+
+## 功能
+
+- **博客**：文章页把左侧文件夹列换成目录，评论默认收在任务栏，标题栏按钮或方向键翻篇。按 ⌘K / Ctrl+K 全文搜索。WebSocket 推送在线人数、新评论和新文章。
+- **订阅与分享**：页面元信息、JSON-LD、`/sitemap.xml`、`/feed.xml`（RSS）、`/atom.xml` 和 `/og/:type/:slug` 分享图。像素字体 Fusion Pixel 位于 `apps/blog/public/fonts`，授权为 SIL OFL 1.1。
+- **后台**：概览图表、文章 / 手记 / 页面、分类排序（拖拽或上下移动）、评论审核、孤儿文件清理、备份和站点设置。CodeMirror 6 编辑器宽屏三栏「源码｜预览｜属性」，中屏两栏，预览和发布共用 Markdown 管线。粘贴或拖入图片即可上传，⌘S 保存。
+- **可选集成**：在后台「设置」配置兼容 OpenAI 接口的供应商，启用 AI 摘要、翻译、评论审核。服务端按需配置 Resend 评论邮件（`RESEND_API_KEY`）、Sentry（`SENTRY_DSN`）、Umami 事件（`UMAMI_URL` 和 `UMAMI_WEBSITE_ID`）或 S3 存储（`STORAGE=s3`、`S3_PUBLIC_URL` 及 S3 凭据）。
+
+### Markdown 扩展
+
+| 写法                                   | 效果                                         |
+| -------------------------------------- | -------------------------------------------- |
+| `\|\|剧透\|\|`、`==标记==`、`++插入++` | 剧透、高亮、插入                             |
+| `{GH@user}`、`{TW@user}`、`{TG@user}`  | 提及                                         |
+| `:::banner{type=warning}` … `:::`      | 横幅：info / warning / error / success       |
+| `:::details[标题]` … `:::`             | 折叠                                         |
+| `:::grid{cols=3}`、`:::gallery`        | 网格、画廊                                   |
+| `::link-card{url="https://…"}`         | 链接卡片，服务端用 HTMLRewriter 抓取 OG 信息 |
+| `::video{src=…}`、`::bilibili{bv=BV…}` | 只允许白名单组件，未知组件显示为「不支持」   |
+| `$…$`、`$$…$$`                         | KaTeX                                        |
+| `mermaid`、`excalidraw` 围栏代码块     | 浏览器按需绘图，Excalidraw 使用剪贴板 JSON   |
+
+评论只启用行内语法，输出经过 rehype-sanitize 清理。
+
+## 检查与测试
+
+从仓库根目录执行。**不要在放有生产 `.env` 的目录运行测试。** 先确认环境变量只指向本机专用空库和隔离的 Redis，完成本机迁移。`test:core` 会实际访问它们并调用 `pg_dump`。
+
+```bash
+bun run typecheck        # bun check
+bun run lint             # 启用类型信息的 oxlint
+bun run format           # bun fmt，写回文件
+bun run format:check     # 只检查格式
+bun run test             # test:core + test:web，不含 Playwright
+bun run test:core        # 服务端与共享包
+bun run test:web         # 前端逻辑
+bun run storybook        # 博客 :6006，后台 :6007
+bun run build:storybook  # 构建两套静态组件目录
 ```
 
 ### Playwright
 
-- **只读**：不设 `E2E_EMAIL` 和 `E2E_PASSWORD`。默认启动或复用博客 :5173，需已有 API :3900；也可以用 `E2E_BLOG` 指向已启动的博客。不会启动后台。
-- **写入**：会发布并编辑文章、提交和审核评论。不要使用日常开发服务或真实数据。只给一项凭据，或给了凭据却没显式指定下列两个隔离地址，都会在启动前报错。
+首次使用先安装 Chromium（`bunx playwright install chromium`）。
 
-先用本地空库和独立的 Redis DB 1 启动隔离 API :3901（`WORKER=off`、`ADMIN_URL=http://localhost:5175`、`BLOG_URL=http://localhost:5176`），准备好测试站长账号。单独启动后台 :5175 和博客 :5176，两者都设置 `VITE_API_URL=http://localhost:3901`。确认 API 连接的是隔离库再运行：
+**只读检查**：同时取消 `E2E_EMAIL` 和 `E2E_PASSWORD`，执行 `bun run e2e`。默认启动或复用博客 :5173，需要已有 API :3900；指定 `E2E_BLOG` 则使用已启动的博客。不启动后台。只提供一项凭据会报错。
+
+**写入检查**：会发布和编辑文章、提交并审核评论。不要复用日常开发服务。先准备一套独立服务，确认数据源后再运行：
+
+1. API :3901 设置 `PORT=3901`、`PUBLIC_URL=http://localhost:3901`、`ADMIN_URL=http://localhost:5175`、`BLOG_URL=http://localhost:5176`、`WORKER=off`。显式设置 `DATABASE_URL` 指向已迁移的本机空库，`REDIS_URL=redis://localhost:6379/1` 指向测试专用的 DB 1，搜索和文件存储也要隔离。用隔离 API 和后台地址注册测试站长。
+2. 单独启动后台 :5175 和博客 :5176，二者都设 `VITE_API_URL=http://localhost:3901`。只给 API 设置 `PORT`，避免 Nitro 用同一个端口启动博客。下列命令中的凭据替换为测试站长的凭据。
 
 ```bash
 E2E_ADMIN=http://localhost:5175 E2E_BLOG=http://localhost:5176 \
   E2E_EMAIL=… E2E_PASSWORD=… bun run e2e
 ```
 
-写入模式不启动服务，只允许浏览器向同一主机的隔离 API :3901 写入。所有地址中的 `localhost` 可以统一换成 `127.0.0.1`。
+写入模式必须显式指定这两个地址，不会启动服务或回退到开发环境。所有地址里的 `localhost` 可以统一换成 `127.0.0.1`。浏览器只允许向同一主机的 API :3901 写入，端口检查不能证明后端连接了隔离库。结束后只清理本轮专用的数据库和 Redis DB 1。
 
-## 博客前台
+## 构建与部署
 
-- 设计：boring-ui 的 tokens.css / desktop.css 原样放在 `apps/blog/src/styles`，桌面组件在 `components/boring`，换过皮的 shadcn 在 `components/ui`。文章页是「阅读」场景，左边文件夹列就是目录；分类页的文件夹就是分类。
-- 数据：TanStack Router loader + TanStack Query（SSR 时预取、客户端复用）。
-- SEO：每页 head、JSON-LD、`/sitemap.xml`、`/feed.xml`（RSS）、`/atom.xml`、`/og/:type/:slug`（`@cf-wasm/og`，像素字用 `public/fonts` 里的 Fusion Pixel TTF，SIL OFL 1.1）。
-- 实时：WebSocket 收在线人数、新评论、新文章。
-- 搜索：⌘K 面板（Radix Dialog + cmdk），后端是 Meilisearch。
-- 动效：Motion（新评论出现）+ CSS 动画（路由切换），曲线都是 tokens 里那四条。
-- 部署：Cloudflare Workers。构建产物由 Nitro 的 `cloudflare_module` 预设生成，`apps/blog/wrangler.json` 合并进去；`VITE_SITE_URL`、`VITE_API_URL` 写在 `apps/blog/.env.production.local`，然后 `bun --filter @driftlog/blog deploy`。
+`bun run build` 构建三个应用。`bun run build:api` 只编译服务端，生成 `apps/server/dist/driftlog-server`；`bun run build:web` 只构建博客和后台。
 
-## 管理后台
+### 服务端：Docker Compose
 
-- 概览（Recharts）、文章 / 手记 / 页面（TanStack Table v9）、编辑器、分类（dnd-kit 拖拽 + 上移 / 下移按钮）、评论审核、文件（孤儿文件清理）、设置（备份、Passkey）。
-- 编辑器：CodeMirror 6；宽屏三栏「源码 | 预览 | 属性」，中屏两栏，预览用和博客同一条 Markdown 管线。粘贴 / 拖进图片直接上传。⌘S 保存。
-- 登录：Better Auth（邮箱密码、Passkey、GitHub / Google）。
-- 部署：Vercel 静态托管，`vercel.json` 把所有路径改写到 `index.html`。
+在独立部署目录的仓库根执行。首次部署用 `cp .env.example .env` 创建配置；已有部署保留原配置。设置 `PUBLIC_URL`、`BLOG_URL`、`ADMIN_URL`、`MEILI_KEY` 和随机生成的 `BETTER_AUTH_SECRET`（例如 `openssl rand -base64 32`）。生产模式不接受默认认证密钥。
 
-## 克隆
+全新部署：
 
 ```bash
-git clone --recurse-submodules https://github.com/wling-art/driftlog-web.git
+docker compose up -d --build
 ```
+
+Compose 启动 API、PostgreSQL 18、Valkey 和 Meilisearch。API 启动时自动迁移，`/data` 卷保存文件和备份。**迁移已有部署时，用下面的命令代替上面的命令**，将 `OLD_PROJECT` 换成原 Compose 项目名，后续操作也沿用它。改目录后如果不指定 `-p`，Compose 可能创建一套空卷。
+
+```bash
+docker compose -p OLD_PROJECT up -d --build
+```
+
+首次部署已有数据或恢复数据库后应[重建搜索索引](CLAUDE.md#数据维护)。若 API 前有 CDN，`/files/*` 按内容哈希命名，响应带 `immutable`，可长期缓存。
+
+### 博客与后台：Cloudflare Workers
+
+检查两份 `wrangler.json` 里的账号、Worker 名和自定义域名，确保域名没有冲突的 DNS 记录。构建时从以下文件或 CI 环境读取公开地址，勿在 `VITE_*` 中放密钥：
+
+- `apps/blog/.env.production.local`：`VITE_SITE_URL`、`VITE_API_URL`，可选 `VITE_UMAMI_URL`、`VITE_UMAMI_ID`。
+- `apps/admin/.env.production.local`：`VITE_BLOG_URL`、`VITE_API_URL`。
+
+Wrangler 登录后运行 `bun run deploy`。博客使用 Nitro 的 `cloudflare_module` 预设，后台使用静态资源 Worker，未知路径回退到 SPA。**该命令不部署 API。**
+
+GitHub Actions 的 CI 按改动范围构建。只有推送到 `main` 且同一次 CI 检查成功后，才按需发布受影响的博客或后台。部署需设置仓库变量 `CF_DEPLOY=true` 和密钥 `CLOUDFLARE_API_TOKEN`。手动触发 Deploy 会发布博客和后台。服务端不自动发布。
 
 ## 许可证
 
-双重授权：开源部分采用 [AGPL-3.0](LICENSE)；需要闭源或商用授权时见 [商业授权](COMMERCIAL.md)。
+Driftlog 采用双重授权。遵守 [AGPL-3.0](LICENSE) 可免费使用、修改和分发；通过网络向用户提供修改版服务时，须向这些用户提供对应源码。若要闭源分发或无法遵守 AGPL-3.0，请另行取得[商业授权](COMMERCIAL.md)。

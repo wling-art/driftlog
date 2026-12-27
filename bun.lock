@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "driftlog-web",
+      "name": "driftlog",
       "devDependencies": {
         "@playwright/test": "^1.63.0",
         "@types/bun": "catalog:",
@@ -106,7 +106,7 @@
         "wrangler": "catalog:",
       },
     },
-    "core/apps/server": {
+    "apps/server": {
       "name": "@driftlog/server",
       "dependencies": {
         "@ai-sdk/openai-compatible": "^3.0.78",
@@ -135,7 +135,7 @@
         "@types/react": "^19.3.0",
       },
     },
-    "core/packages/client": {
+    "packages/client": {
       "name": "@driftlog/client",
       "dependencies": {
         "@driftlog/schema": "workspace:*",
@@ -143,7 +143,7 @@
         "@elysiajs/eden": "catalog:",
       },
     },
-    "core/packages/db": {
+    "packages/db": {
       "name": "@driftlog/db",
       "dependencies": {
         "@driftlog/schema": "workspace:*",
@@ -153,7 +153,7 @@
         "drizzle-kit": "^0.31.11",
       },
     },
-    "core/packages/markdown": {
+    "packages/markdown": {
       "name": "@driftlog/markdown",
       "dependencies": {
         "@driftlog/schema": "workspace:*",
@@ -187,7 +187,7 @@
         "@types/mdast": "^4.0.4",
       },
     },
-    "core/packages/schema": {
+    "packages/schema": {
       "name": "@driftlog/schema",
       "dependencies": {
         "zod": "catalog:",
@@ -431,15 +431,15 @@
 
     "@driftlog/blog": ["@driftlog/blog@workspace:apps/blog"],
 
-    "@driftlog/client": ["@driftlog/client@workspace:core/packages/client"],
+    "@driftlog/client": ["@driftlog/client@workspace:packages/client"],
 
-    "@driftlog/db": ["@driftlog/db@workspace:core/packages/db"],
+    "@driftlog/db": ["@driftlog/db@workspace:packages/db"],
 
-    "@driftlog/markdown": ["@driftlog/markdown@workspace:core/packages/markdown"],
+    "@driftlog/markdown": ["@driftlog/markdown@workspace:packages/markdown"],
 
-    "@driftlog/schema": ["@driftlog/schema@workspace:core/packages/schema"],
+    "@driftlog/schema": ["@driftlog/schema@workspace:packages/schema"],
 
-    "@driftlog/server": ["@driftlog/server@workspace:core/apps/server"],
+    "@driftlog/server": ["@driftlog/server@workspace:apps/server"],
 
     "@drizzle-team/brocli": ["@drizzle-team/brocli@0.10.2", "", {}, "sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w=="],
 

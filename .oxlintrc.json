@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "categories": { "correctness": "error" },
-  "plugins": ["react", "typescript"],
+  "plugins": ["react", "typescript", "oxc"],
   "options": { "typeAware": true },
   "rules": {
     "typescript/no-explicit-any": "error",
@@ -14,11 +14,34 @@
     "dist",
     ".output",
     "**/routeTree.gen.ts",
-    "core",
+    "packages/db/drizzle",
     "**/storybook-static",
     "**/.storybook/public"
   ],
   "overrides": [
+    {
+      "files": ["apps/server/**", "packages/**"],
+      "rules": { "typescript/no-misused-promises": "error" }
+    },
+    {
+      "files": ["apps/server/test/**", "packages/*/test/**"],
+      "rules": { "typescript/no-unsafe-type-assertion": "off" }
+    },
+    {
+      "files": ["packages/markdown/src/**"],
+      "rules": {
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/no-unnecessary-type-assertion": "off"
+      }
+    },
+    {
+      "files": ["apps/server/src/cli/import-*.ts"],
+      "rules": {
+        "typescript/no-explicit-any": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/no-base-to-string": "off"
+      }
+    },
     {
       "files": ["**/components/ui/**", "**/components/boring/task-button.tsx", "**/hooks/use-mobile.ts"],
       "rules": { "react/set-state-in-effect": "off", "react/purity": "off" }
