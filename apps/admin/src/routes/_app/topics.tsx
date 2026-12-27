@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { topicInput } from "@driftlog/client"
 import { CrudPage } from "@/components/crud-page"
-import { api, unwrap } from "@/lib/api"
+import { api, topicsQuery, unwrap } from "@/lib/api"
 
 export const Route = createFileRoute("/_app/topics")({
   component: () => (
@@ -9,8 +9,7 @@ export const Route = createFileRoute("/_app/topics")({
       title="手记专栏"
       description="手记按专栏归类，博客上的手记页把专栏做成文件夹"
       noun="专栏"
-      queryKey="admin-topics"
-      list={() => unwrap(api.admin.topics.get())}
+      query={topicsQuery}
       create={(v) => unwrap(api.admin.topics.post(v))}
       update={(id, v) => unwrap(api.admin.topics({ id }).patch(v))}
       remove={(id) => unwrap(api.admin.topics({ id }).delete())}

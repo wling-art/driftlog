@@ -3,6 +3,7 @@ import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createColumnHelper } from "@tanstack/react-table"
 import { z } from "zod"
+import { entryType, entryTypeLabel, type EntryType } from "@driftlog/client"
 import { toast } from "sonner"
 import { MoreHorizontal, Pin, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -25,15 +26,12 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { DataTable, features } from "@/components/data-table"
-import { api, blogPath, formatTime, unwrap } from "@/lib/api"
+import { api, blogPath, entriesKey, entryQuery, formatTime, statsQuery, unwrap } from "@/lib/api"
 import { PageHeader } from "../../_app"
-
-const typeLabel = { post: "文章", note: "手记", page: "页面" } as const
-type EntryType = keyof typeof typeLabel
 
 export const Route = createFileRoute("/_app/entries/")({
   validateSearch: z.object({
-    type: z.enum(["post", "note", "page"]).default("post"),
+    type: entryType.default("post"),
     page: z.number().int().min(1).default(1),
   }),
   component: Entries,
@@ -41,7 +39,7 @@ export const Route = createFileRoute("/_app/entries/")({
 
 const PAGE = 20
 const listQuery = (type: EntryType, page: number) => ({
-  queryKey: ["admin-entries", type, page],
+  queryKey: [...entriesKey, type, page],
   queryFn: () => unwrap(api.admin.entries.get({ query: { type, page, size: PAGE } })),
 })
 type Row = Awaited<ReturnType<ReturnType<typeof listQuery>["queryFn"]>>["items"][number]
@@ -52,15 +50,19 @@ function Entries() {
   const { type, page } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const qc = useQueryClient()
-  const { data, isFetching } = useQuery({ ...listQuery(type, page), placeholderData: keepPreviousData })
+  const { data, isFetching, isPlaceholderData } = useQuery({
+    ...listQuery(type, page),
+    placeholderData: keepPreviousData,
+  })
   const [deleting, setDeleting] = useState<Row | null>(null)
 
   const remove = useMutation({
     mutationFn: (id: number) => unwrap(api.admin.entries({ id }).delete()),
-    onSuccess: () => {
+    onSuccess: (_, id) => {
       toast.success("已删除")
-      void qc.invalidateQueries({ queryKey: ["admin-entries"] })
-      void qc.invalidateQueries({ queryKey: ["stats"] })
+      qc.removeQueries({ queryKey: entryQuery(id).queryKey })
+      void qc.invalidateQueries({ queryKey: entriesKey })
+      void qc.invalidateQueries({ queryKey: statsQuery.queryKey })
     },
     onError: (e) => toast.error(`删除失败：${e.message}`),
   })
@@ -147,12 +149,12 @@ function Entries() {
   return (
     <>
       <PageHeader
-        title={typeLabel[type]}
+        title={entryTypeLabel[type]}
         description={`共 ${data?.total ?? "…"} 篇`}
         actions={
           <Button asChild>
             <Link to="/entries/$id" params={{ id: "new" }} search={{ type }}>
-              <Plus /> 写{typeLabel[type]}
+              <Plus /> 写{entryTypeLabel[type]}
             </Link>
           </Button>
         }
@@ -160,12 +162,12 @@ function Entries() {
       <DataTable
         columns={columns}
         data={data?.items ?? EMPTY}
-        loading={isFetching && !data}
-        empty={`还没有${typeLabel[type]}。点右上角写第一篇。`}
+        loading={isFetching || isPlaceholderData}
+        empty={`还没有${entryTypeLabel[type]}。点右上角写第一篇。`}
         page={page}
         pageSize={PAGE}
-        total={data?.total ?? 0}
-        onPage={(p) => navigate({ search: { type, page: p } })}
+        total={data?.total}
+        onPage={(page, replace) => navigate({ search: { type, page }, replace })}
       />
       <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
         <AlertDialogContent>

@@ -5,7 +5,7 @@ import { linkInput } from "@driftlog/client"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CrudPage } from "@/components/crud-page"
-import { api, unwrap } from "@/lib/api"
+import { api, linksQuery, unwrap } from "@/lib/api"
 
 const stateLabel = { approved: "已通过", pending: "待审核", outdated: "失效", rejected: "拒绝" } as const
 const typeLabel = { friend: "友链", collection: "收藏" } as const
@@ -19,8 +19,7 @@ export const Route = createFileRoute("/_app/links")({
       title="友链"
       description="读者在博客 /friends 申请的会进「待审核」，通过后才显示"
       noun="友链"
-      queryKey="admin-links"
-      list={async () => (await unwrap(api.admin.links.get())).items}
+      query={linksQuery}
       create={(v) => unwrap(api.admin.links.post(v))}
       update={(id, v) => unwrap(api.admin.links({ id }).patch(v))}
       remove={(id) => unwrap(api.admin.links({ id }).delete())}

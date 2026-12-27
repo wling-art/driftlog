@@ -5,7 +5,8 @@ import { useForm, useStore } from "@tanstack/react-form"
 import { z } from "zod"
 import { toast } from "sonner"
 import { ExternalLink, Languages } from "lucide-react"
-import { entryInput, type EntryInput, messageOf, entryType } from "@driftlog/client"
+import { cn } from "cn"
+import { entryInput, type EntryInput, entryType, entryTypeLabel, messageOf } from "@driftlog/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -15,14 +16,21 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Skeleton } from "@/components/ui/skeleton"
 import { MarkdownEditor } from "@/components/markdown-editor"
 import { MarkdownPreview } from "@/components/markdown-preview"
-import { api, blogPath, unwrap } from "@/lib/api"
+import {
+  api,
+  blogPath,
+  categoriesQuery,
+  entriesKey,
+  entryQuery,
+  statsQuery,
+  topicsQuery,
+  unwrap,
+} from "@/lib/api"
 
 export const Route = createFileRoute("/_app/entries/$id")({
-  validateSearch: z.object({ type: z.enum(["post", "note", "page"]).optional() }),
+  validateSearch: z.object({ type: entryType.optional() }),
   component: EditorPage,
 })
-
-const typeLabel = { post: "文章", note: "手记", page: "页面" } as const
 
 const slugify = (s: string) =>
   s
@@ -33,17 +41,13 @@ const slugify = (s: string) =>
     .slice(0, 80)
 
 function EditorPage() {
-  const { id } = Route.useParams()
-  const isNew = id === "new"
-  const { data, isPending, isError } = useQuery({
-    queryKey: ["admin-entry", id],
-    queryFn: () => unwrap(api.admin.entries({ id: Number(id) }).get()),
-    enabled: !isNew,
-  })
-  if (!isNew && isPending) return <Skeleton className="h-[70vh] w-full" />
-  if (!isNew && (isError || !data))
+  const { id: param } = Route.useParams()
+  const id = param === "new" ? null : Number(param)
+  const { data, isPending, isError } = useQuery(entryQuery(id))
+  if (id !== null && isPending) return <Skeleton className="h-[70vh] w-full" />
+  if (id !== null && (isError || !data))
     return <p className="text-sm text-destructive">没找到这篇，可能已经删了。</p>
-  return <Editor key={id} id={isNew ? null : Number(id)} initial={data ?? null} />
+  return <Editor key={param} id={id} initial={data ?? null} />
 }
 
 const paneSchema = z.enum(["edit", "preview"])
@@ -53,11 +57,8 @@ function Editor({ id, initial }: { id: number | null; initial: (EntryInput & { i
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [pane, setPane] = useState<z.output<typeof paneSchema>>("edit")
-  const categories = useQuery({
-    queryKey: ["admin-categories"],
-    queryFn: () => unwrap(api.admin.categories.get()),
-  })
-  const topics = useQuery({ queryKey: ["admin-topics"], queryFn: () => unwrap(api.admin.topics.get()) })
+  const categories = useQuery(categoriesQuery)
+  const topics = useQuery(topicsQuery)
 
   const defaults: EntryInput = {
     type: initial?.type ?? newType ?? "post",
@@ -87,11 +88,12 @@ function Editor({ id, initial }: { id: number | null; initial: (EntryInput & { i
         const saved = id
           ? await unwrap(api.admin.entries({ id }).patch(body))
           : await unwrap(api.admin.entries.post(body))
+        const { queryKey } = entryQuery(saved.id)
+        await qc.cancelQueries({ queryKey })
+        qc.setQueryData(queryKey, saved)
         formApi.reset(body)
-        qc.setQueryData(["admin-entry", saved.id], saved)
-        void qc.invalidateQueries({ queryKey: ["admin-entry", saved.id] })
-        void qc.invalidateQueries({ queryKey: ["admin-entries"] })
-        void qc.invalidateQueries({ queryKey: ["stats"] })
+        void qc.invalidateQueries({ queryKey: entriesKey })
+        void qc.invalidateQueries({ queryKey: statsQuery.queryKey })
         toast.success(value.published ? "已保存并发布" : "草稿已保存")
         if (!id)
           void navigate({
@@ -148,7 +150,7 @@ function Editor({ id, initial }: { id: number | null; initial: (EntryInput & { i
             <Input
               value={f.state.value}
               onChange={(e) => f.handleChange(e.target.value)}
-              placeholder={`${typeLabel[type]}标题`}
+              placeholder={`${entryTypeLabel[type]}标题`}
               aria-label="标题"
               aria-invalid={!f.state.meta.isValid}
               className="h-10 min-w-0 flex-1 border-0 px-0 text-xl font-semibold shadow-none focus-visible:ring-0 md:text-xl dark:bg-transparent"
@@ -175,17 +177,17 @@ function Editor({ id, initial }: { id: number | null; initial: (EntryInput & { i
       </div>
 
       {/* 宽屏：编辑 | 预览 | 属性；中屏：编辑 / 预览切换 + 属性；窄屏：上下叠 */}
-      <div className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_320px]">
-        <div className="flex min-w-0 flex-col border-b lg:border-r lg:border-b-0">
+      <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid min-w-0 grid-cols-1 grid-rows-[auto_1fr] border-b lg:border-r lg:border-b-0 2xl:grid-cols-2 2xl:grid-rows-1">
           <div className="border-b px-4 py-2 2xl:hidden">
             <Tabs value={pane} onValueChange={(v) => setPane(paneSchema.parse(v))}>
-              <TabsList>
+              <TabsList aria-label="正文视图">
                 <TabsTrigger value="edit">编辑</TabsTrigger>
                 <TabsTrigger value="preview">预览</TabsTrigger>
               </TabsList>
             </Tabs>
           </div>
-          <div className={pane === "edit" ? "flex-1 px-2" : "hidden 2xl:block 2xl:flex-1 2xl:px-2"}>
+          <div className={cn("min-w-0 px-2 2xl:border-r", pane !== "edit" && "max-2xl:hidden")}>
             <form.Field name="body">
               {(f) => (
                 <MarkdownEditor
@@ -197,12 +199,9 @@ function Editor({ id, initial }: { id: number | null; initial: (EntryInput & { i
               )}
             </form.Field>
           </div>
-          <div className={pane === "preview" ? "flex-1 overflow-auto p-6 2xl:hidden" : "hidden"}>
+          <div className={cn("min-w-0 overflow-auto p-6", pane !== "preview" && "max-2xl:hidden")}>
             <MarkdownPreview markdown={body} />
           </div>
-        </div>
-        <div className="hidden min-w-0 overflow-auto border-r p-6 2xl:block">
-          <MarkdownPreview markdown={body} />
         </div>
 
         <aside className="grid content-start gap-5 p-4 md:p-6">
@@ -214,9 +213,9 @@ function Editor({ id, initial }: { id: number | null; initial: (EntryInput & { i
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {Object.entries(typeLabel).map(([k, v]) => (
-                      <SelectItem key={k} value={k}>
-                        {v}
+                    {entryType.options.map((t) => (
+                      <SelectItem key={t} value={t}>
+                        {entryTypeLabel[t]}
                       </SelectItem>
                     ))}
                   </SelectContent>

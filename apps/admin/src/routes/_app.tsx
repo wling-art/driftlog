@@ -1,5 +1,6 @@
 import { Link, Outlet, createFileRoute, redirect, useNavigate } from "@tanstack/react-router"
-import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query"
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
+import { entryTypeLabel } from "@driftlog/client"
 import {
   ExternalLink,
   FileText,
@@ -38,15 +39,8 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar"
 import { Button } from "@/components/ui/button"
-import { api, auth, BLOG_URL, unwrap } from "@/lib/api"
+import { auth, BLOG_URL, linksQuery, meQuery, statsQuery } from "@/lib/api"
 import { useTheme } from "@/lib/theme"
-
-export const meQuery = queryOptions({
-  queryKey: ["me"],
-  queryFn: () => unwrap(api.admin.me.get()),
-  staleTime: 300_000,
-})
-export const statsQuery = queryOptions({ queryKey: ["stats"], queryFn: () => unwrap(api.admin.stats.get()) })
 
 export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ context, location }) => {
@@ -64,9 +58,9 @@ const nav = [
   {
     label: "内容",
     items: [
-      { to: "/entries", search: { type: "post" }, label: "文章", icon: FileText },
-      { to: "/entries", search: { type: "note" }, label: "手记", icon: NotebookPen },
-      { to: "/entries", search: { type: "page" }, label: "页面", icon: StickyNote },
+      { to: "/entries", search: { type: "post" }, label: entryTypeLabel.post, icon: FileText },
+      { to: "/entries", search: { type: "note" }, label: entryTypeLabel.note, icon: NotebookPen },
+      { to: "/entries", search: { type: "page" }, label: entryTypeLabel.page, icon: StickyNote },
       { to: "/categories", label: "分类", icon: FolderTree },
     ],
   },
@@ -105,12 +99,12 @@ const nav = [
 function Layout() {
   const { data: me } = useSuspenseQuery(meQuery)
   const { data: stats } = useQuery(statsQuery)
-  const { data: links } = useQuery({
-    queryKey: ["admin-links", "pending"],
-    queryFn: () => unwrap(api.admin.links.get()),
+  const { data: pendingLinks } = useQuery({
+    ...linksQuery,
+    select: (links) => links.pending,
     staleTime: 60_000,
   })
-  const badges = { links: links?.pending, comments: stats?.pendingComments }
+  const badges = { links: pendingLinks, comments: stats?.pendingComments }
   const { theme, toggle } = useTheme()
   const navigate = useNavigate()
 

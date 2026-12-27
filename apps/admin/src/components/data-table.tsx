@@ -1,6 +1,6 @@
 import { tableFeatures, useTable, type ColumnDef, type RowData } from "@tanstack/react-table"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Button } from "@/components/ui/button"
+import { Pagination, type PaginationProps } from "@/components/pagination"
 
 export const features = tableFeatures({})
 
@@ -10,22 +10,13 @@ export function DataTable<T extends RowData>({
   data,
   empty,
   loading,
-  page,
-  pageSize,
-  total,
-  onPage,
-}: {
+  ...pagination
+}: PaginationProps & {
   columns: ColumnDef<typeof features, T>[]
   data: T[]
   empty: React.ReactNode
-  loading?: boolean
-  page: number
-  pageSize: number
-  total: number
-  onPage: (page: number) => void
 }) {
   const table = useTable({ features, columns, data })
-  const pages = Math.max(1, Math.ceil(total / pageSize))
   return (
     <div className="rounded-lg border">
       <Table>
@@ -60,19 +51,7 @@ export function DataTable<T extends RowData>({
           )}
         </TableBody>
       </Table>
-      <div className="flex items-center justify-between border-t px-4 py-2 text-sm text-muted-foreground">
-        <span className="tabular">
-          共 {total} 条 · 第 {page} / {pages} 页
-        </span>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-            上一页
-          </Button>
-          <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>
-            下一页
-          </Button>
-        </div>
-      </div>
+      <Pagination {...pagination} loading={loading} showTotal />
     </div>
   )
 }

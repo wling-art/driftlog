@@ -9,8 +9,7 @@ export const Route = createFileRoute("/_app/says")({
       title="一言"
       description="在别处看到、想记下来的句子。博客首页每天换一句"
       noun="一言"
-      queryKey="admin-says"
-      list={() => unwrap(api.admin.says.get())}
+      query={{ queryKey: ["admin-says"], queryFn: () => unwrap(api.admin.says.get()) }}
       create={(v) => unwrap(api.admin.says.post(v))}
       remove={(id) => unwrap(api.admin.says({ id }).delete())}
       schema={sayInput}

@@ -26,17 +26,14 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { api, unwrap } from "@/lib/api"
+import { api, categoriesQuery, type Category, unwrap } from "@/lib/api"
 import { PageHeader } from "../_app"
 
 export const Route = createFileRoute("/_app/categories")({ component: Categories })
 
-type Cat = Awaited<ReturnType<typeof fetchAll>>[number]
-const fetchAll = () => unwrap(api.admin.categories.get())
-
 function Categories() {
   const qc = useQueryClient()
-  const { data } = useQuery({ queryKey: ["admin-categories"], queryFn: fetchAll })
+  const { data } = useQuery(categoriesQuery)
   // 保存排序期间先按本地顺序显示
   const [order, setOrder] = useState<number[] | null>(null)
   const items = order ? order.flatMap((id) => data?.find((c) => c.id === id) ?? []) : (data ?? [])
@@ -45,11 +42,11 @@ function Categories() {
     mutationFn: (ids: number[]) => unwrap(api.admin.categories.order.put({ ids })),
     onError: (e) => toast.error(`排序没保存：${e.message}`),
     onSettled: async () => {
-      await qc.invalidateQueries({ queryKey: ["admin-categories"] })
+      await qc.invalidateQueries({ queryKey: categoriesQuery.queryKey })
       setOrder(null)
     },
   })
-  const move = (next: Cat[]) => {
+  const move = (next: Category[]) => {
     setOrder(next.map((c) => c.id))
     reorder.mutate(next.map((c) => c.id))
   }
@@ -57,7 +54,7 @@ function Categories() {
     mutationFn: (id: number) => unwrap(api.admin.categories({ id }).delete()),
     onSuccess: () => {
       toast.success("已删除分类，里面的文章变成「不分类」")
-      void qc.invalidateQueries({ queryKey: ["admin-categories"] })
+      void qc.invalidateQueries({ queryKey: categoriesQuery.queryKey })
     },
   })
 
@@ -116,7 +113,7 @@ function SortableRow({
   onDown,
   onDelete,
 }: {
-  cat: Cat
+  cat: Category
   first: boolean
   last: boolean
   onUp: () => void
@@ -187,7 +184,7 @@ function NewCategory() {
         await unwrap(api.admin.categories.post(value))
         formApi.reset()
         toast.success(`建好了「${value.name}」`)
-        void qc.invalidateQueries({ queryKey: ["admin-categories"] })
+        void qc.invalidateQueries({ queryKey: categoriesQuery.queryKey })
       } catch (e) {
         toast.error(`没建成：${messageOf(e)}`)
       }

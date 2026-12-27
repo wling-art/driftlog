@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DataTable, features } from "@/components/data-table"
-import { api, blogPath, formatTime, unwrap } from "@/lib/api"
+import { api, blogPath, formatTime, statsQuery, unwrap } from "@/lib/api"
 import { PageHeader } from "../_app"
 import { commentStatus, type CommentStatus } from "@driftlog/client"
 
@@ -38,7 +38,7 @@ function Comments() {
   const { status, page } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const qc = useQueryClient()
-  const { data, isFetching } = useQuery({
+  const { data, isFetching, isPlaceholderData } = useQuery({
     queryKey: ["admin-comments", status, page],
     queryFn: () => fetchPage(status, page),
     placeholderData: keepPreviousData,
@@ -46,7 +46,7 @@ function Comments() {
 
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["admin-comments"] })
-    void qc.invalidateQueries({ queryKey: ["stats"] })
+    void qc.invalidateQueries({ queryKey: statsQuery.queryKey })
   }
   const { mutate: setStatus } = useMutation({
     mutationFn: ({ id, status }: { id: number; status: Status }) =>
@@ -187,12 +187,12 @@ function Comments() {
       <DataTable
         columns={columns}
         data={data?.items ?? EMPTY}
-        loading={isFetching && !data}
+        loading={isFetching || isPlaceholderData}
         empty={status === "pending" ? "没有待审核的评论，清净。" : "这里是空的。"}
         page={page}
         pageSize={PAGE}
-        total={data?.total ?? 0}
-        onPage={(p) => navigate({ search: { status, page: p } })}
+        total={data?.total}
+        onPage={(page, replace) => navigate({ search: { status, page }, replace })}
       />
     </>
   )

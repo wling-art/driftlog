@@ -9,8 +9,7 @@ export const Route = createFileRoute("/_app/projects")({
       title="项目"
       description="博客的 /projects，一个项目一张卡片"
       noun="项目"
-      queryKey="admin-projects"
-      list={() => unwrap(api.admin.projects.get())}
+      query={{ queryKey: ["admin-projects"], queryFn: () => unwrap(api.admin.projects.get()) }}
       create={(v) => unwrap(api.admin.projects.post(v))}
       update={(id, v) => unwrap(api.admin.projects({ id }).patch(v))}
       remove={(id) => unwrap(api.admin.projects({ id }).delete())}

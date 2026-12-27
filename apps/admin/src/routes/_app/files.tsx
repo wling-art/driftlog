@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { z } from "zod"
 import { toast } from "sonner"
 import { Copy, Trash2, Upload } from "lucide-react"
+import { Pagination } from "@/components/pagination"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -22,7 +23,7 @@ function Files() {
   const navigate = useNavigate({ from: Route.fullPath })
   const qc = useQueryClient()
   const input = useRef<HTMLInputElement>(null)
-  const { data, isPending } = useQuery({
+  const { data, isFetching, isPlaceholderData } = useQuery({
     queryKey: ["admin-files", orphan, page],
     queryFn: () => unwrap(api.admin.files.get({ query: { orphan: orphan || undefined, page, size: PAGE } })),
     placeholderData: keepPreviousData,
@@ -50,7 +51,7 @@ function Files() {
       void refresh()
     },
   })
-  const pages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE))
+  const loading = isFetching || isPlaceholderData
 
   return (
     <>
@@ -96,7 +97,7 @@ function Files() {
           <TabsTrigger value="orphan">孤儿文件</TabsTrigger>
         </TabsList>
       </Tabs>
-      {!isPending && !data?.items.length && (
+      {!loading && page === 1 && data?.total === 0 && (
         <p className="rounded-lg border p-10 text-center text-sm text-muted-foreground">
           {orphan ? "没有孤儿文件。" : "还没传过文件。可以直接把图片粘贴进编辑器。"}
         </p>
@@ -163,26 +164,13 @@ function Files() {
           </figure>
         ))}
       </div>
-      {pages > 1 && (
-        <div className="mt-6 flex justify-end gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page <= 1}
-            onClick={() => navigate({ search: { orphan, page: page - 1 } })}
-          >
-            上一页
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={page >= pages}
-            onClick={() => navigate({ search: { orphan, page: page + 1 } })}
-          >
-            下一页
-          </Button>
-        </div>
-      )}
+      <Pagination
+        page={page}
+        pageSize={PAGE}
+        total={data?.total}
+        loading={loading}
+        onPage={(page, replace) => navigate({ search: { orphan, page }, replace })}
+      />
     </>
   )
 }

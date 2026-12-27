@@ -7,8 +7,9 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { Skeleton } from "@/components/ui/skeleton"
 import { Badge } from "@/components/ui/badge"
 import { stateLabel } from "@/components/ai-queue"
-import { api, formatBytes, unwrap } from "@/lib/api"
-import { PageHeader, statsQuery } from "../_app"
+import { entryTypeLabel, type EntryType } from "@driftlog/client"
+import { api, formatBytes, statsQuery, unwrap } from "@/lib/api"
+import { PageHeader } from "../_app"
 
 export const Route = createFileRoute("/_app/")({ component: Dashboard })
 
@@ -33,12 +34,12 @@ function Dashboard() {
     })
   }, [data, today])
 
-  const count = (t: string) => data?.byType.find((x) => x.type === t)?.n ?? 0
+  const count = (t: EntryType) => data?.byType.find((x) => x.type === t)?.n ?? 0
   const views = data?.byType.reduce((s, x) => s + x.views, 0) ?? 0
   const linkCls = "hover:underline"
   const cards: { label: string; value: ReactNode }[] = [
     {
-      label: "文章",
+      label: entryTypeLabel.post,
       value: (
         <Link to="/entries" search={{ type: "post" }} className={linkCls}>
           {count("post")}
@@ -46,7 +47,7 @@ function Dashboard() {
       ),
     },
     {
-      label: "手记",
+      label: entryTypeLabel.note,
       value: (
         <Link to="/entries" search={{ type: "note" }} className={linkCls}>
           {count("note")}

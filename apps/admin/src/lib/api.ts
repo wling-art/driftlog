@@ -1,4 +1,5 @@
-import { createClient, unwrap } from "@driftlog/client"
+import { queryOptions, skipToken } from "@tanstack/react-query"
+import { createClient, entryPath, type EntryType, unwrap } from "@driftlog/client"
 import { createAuthClient } from "better-auth/react"
 import { passkeyClient } from "@better-auth/passkey/client"
 
@@ -9,8 +10,32 @@ export const api = createClient(API_URL)
 export const auth = createAuthClient({ baseURL: API_URL, plugins: [passkeyClient()] })
 export { unwrap }
 
-export const blogPath = (type: string, slug: string) =>
-  `${BLOG_URL}${type === "page" ? "" : `/${type}s`}/${slug}`
+export const meQuery = queryOptions({
+  queryKey: ["me"],
+  queryFn: () => unwrap(api.admin.me.get()),
+  staleTime: 300_000,
+})
+export const statsQuery = queryOptions({ queryKey: ["stats"], queryFn: () => unwrap(api.admin.stats.get()) })
+export const siteQuery = queryOptions({ queryKey: ["site"], queryFn: () => unwrap(api.site.get()) })
+const fetchCategories = () => unwrap(api.admin.categories.get())
+export type Category = Awaited<ReturnType<typeof fetchCategories>>[number]
+export const categoriesQuery = queryOptions({ queryKey: ["admin-categories"], queryFn: fetchCategories })
+export const topicsQuery = queryOptions({
+  queryKey: ["admin-topics"],
+  queryFn: () => unwrap(api.admin.topics.get()),
+})
+export const linksQuery = queryOptions({
+  queryKey: ["admin-links"],
+  queryFn: () => unwrap(api.admin.links.get()),
+})
+export const entriesKey = ["admin-entries"] as const
+export const entryQuery = (id: number | null) =>
+  queryOptions({
+    queryKey: ["admin-entry", id],
+    queryFn: id === null ? skipToken : () => unwrap(api.admin.entries({ id }).get()),
+  })
+
+export const blogPath = (type: EntryType, slug: string) => `${BLOG_URL}${entryPath(type, slug)}`
 
 export const formatBytes = (n: number) => {
   const units = ["B", "KB", "MB", "GB"]

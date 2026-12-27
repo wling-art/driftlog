@@ -1,6 +1,5 @@
-import { useState } from "react"
 import { createFileRoute } from "@tanstack/react-router"
-import { useForm } from "@tanstack/react-form"
+import { revalidateLogic, useForm } from "@tanstack/react-form"
 import { siteSettingsInput, type SiteSettingsInput, messageOf } from "@driftlog/client"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -10,7 +9,7 @@ import { toast } from "sonner"
 import { Download } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { API_URL, api, formatBytes, unwrap } from "@/lib/api"
+import { API_URL, api, formatBytes, siteQuery, unwrap } from "@/lib/api"
 import { AiCard } from "@/components/ai-settings"
 import { PageHeader } from "../_app"
 
@@ -80,7 +79,7 @@ const socialKeys = [
 /** 站点设置：站名、简介、站长资料 */
 function SiteCard() {
   const qc = useQueryClient()
-  const { data } = useQuery({ queryKey: ["site"], queryFn: () => unwrap(api.site.get()) })
+  const { data } = useQuery(siteQuery)
   if (!data)
     return (
       <Card>
@@ -94,13 +93,12 @@ function SiteCard() {
     <SiteForm
       key={JSON.stringify(data)}
       initial={data}
-      onSaved={() => qc.invalidateQueries({ queryKey: ["site"] })}
+      onSaved={() => qc.invalidateQueries({ queryKey: siteQuery.queryKey })}
     />
   )
 }
 
 function SiteForm({ initial, onSaved }: { initial: SiteSettingsInput; onSaved: () => void }) {
-  const [error, setError] = useState<string | null>(null)
   const defaultValues: Record<string, string> = {
     title: initial.title,
     description: initial.description,
@@ -110,30 +108,33 @@ function SiteForm({ initial, onSaved }: { initial: SiteSettingsInput; onSaved: (
     avatar: initial.owner.avatar ?? "",
     ...Object.fromEntries(socialKeys.map((s) => [s.key, initial.owner.socials[s.key] ?? ""])),
   }
+  const toValues = (value: Record<string, string>): SiteSettingsInput => ({
+    title: value.title,
+    description: value.description,
+    keywords: value.keywords
+      .split(/[,，]/)
+      .map((k) => k.trim())
+      .filter(Boolean),
+    owner: {
+      name: value.name,
+      introduce: value.introduce,
+      avatar: value.avatar || null,
+      socials: Object.fromEntries(socialKeys.map((s) => [s.key, value[s.key].trim()]).filter(([, v]) => v)),
+    },
+  })
   const form = useForm({
     defaultValues,
+    validationLogic: revalidateLogic(),
+    validators: {
+      onDynamic: ({ value }) =>
+        siteSettingsInput
+          .safeParse(toValues(value))
+          .error?.issues.map((i) => i.message)
+          .join("；"),
+    },
     onSubmit: async ({ value }) => {
-      const body = {
-        title: value.title,
-        description: value.description,
-        keywords: value.keywords
-          .split(/[,，]/)
-          .map((k) => k.trim())
-          .filter(Boolean),
-        owner: {
-          name: value.name,
-          introduce: value.introduce,
-          avatar: value.avatar || null,
-          socials: Object.fromEntries(
-            socialKeys.map((s) => [s.key, value[s.key].trim()]).filter(([, v]) => v),
-          ),
-        },
-      }
-      const r = siteSettingsInput.safeParse(body)
-      if (!r.success) return setError(r.error.issues.map((i) => i.message).join("；"))
-      setError(null)
       try {
-        await unwrap(api.admin.site.put(r.data))
+        await unwrap(api.admin.site.put(toValues(value)))
         toast.success("站点设置已保存，博客马上生效")
         onSaved()
       } catch (e) {
@@ -189,7 +190,15 @@ function SiteForm({ initial, onSaved }: { initial: SiteSettingsInput; onSaved: (
             {text("avatar", "头像地址")}
             <div className="grid gap-4 sm:grid-cols-2">{socialKeys.map((s) => text(s.key, s.label))}</div>
           </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          <form.Subscribe selector={(s) => s.errorMap.onDynamic}>
+            {(error) =>
+              error && (
+                <p role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
+              )
+            }
+          </form.Subscribe>
           <form.Subscribe selector={(s) => s.isSubmitting}>
             {(busy) => (
               <Button type="submit" disabled={busy}>

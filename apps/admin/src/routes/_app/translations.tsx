@@ -27,11 +27,10 @@ import {
 import { AiQueue } from "@/components/ai-queue"
 import { api, formatTime, unwrap } from "@/lib/api"
 import { PageHeader } from "../_app"
-import { entryType, type EntryType } from "@driftlog/client"
+import { entryType, entryTypeLabel } from "@driftlog/client"
 
 export const Route = createFileRoute("/_app/translations")({ component: Translations })
 
-const typeLabel: Record<EntryType, string> = { post: "文章", note: "手记", page: "页面" }
 const typeFilter = entryType.or(z.literal("all"))
 
 type Overview = Awaited<ReturnType<typeof loadOverview>>
@@ -122,7 +121,7 @@ function Translations() {
           <TabsTrigger value="all">全部</TabsTrigger>
           {entryType.options.map((t) => (
             <TabsTrigger key={t} value={t}>
-              {typeLabel[t]}
+              {entryTypeLabel[t]}
             </TabsTrigger>
           ))}
         </TabsList>
@@ -147,7 +146,7 @@ function Translations() {
                   <TableCell className="max-w-72">
                     <div className="flex items-center gap-2">
                       <Badge variant="outline" className="shrink-0">
-                        {typeLabel[item.type]}
+                        {entryTypeLabel[item.type]}
                       </Badge>
                       <span className={item.published ? "truncate" : "truncate text-muted-foreground"}>
                         {item.title}

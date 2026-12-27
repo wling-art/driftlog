@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useForm } from "@tanstack/react-form"
+import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-query"
+import { revalidateLogic, useForm } from "@tanstack/react-form"
 import { toast } from "sonner"
 import type { z } from "zod"
 import { Pencil, Trash2 } from "lucide-react"
@@ -31,8 +31,7 @@ type Row = { id: number } & Record<string, unknown>
 export function CrudPage<R extends Row, S extends z.ZodType>({
   title,
   description,
-  queryKey,
-  list,
+  query,
   create,
   update,
   remove,
@@ -45,8 +44,7 @@ export function CrudPage<R extends Row, S extends z.ZodType>({
 }: {
   title: string
   description?: string
-  queryKey: string
-  list: () => Promise<R[]>
+  query: Pick<UseQueryOptions<R[] | { items: R[] }, Error, R[], string[]>, "queryKey" | "queryFn">
   create: (v: z.output<S>) => Promise<unknown>
   update?: (id: number, v: z.output<S>) => Promise<unknown>
   remove: (id: number) => Promise<unknown>
@@ -59,9 +57,12 @@ export function CrudPage<R extends Row, S extends z.ZodType>({
   noun: string
 }) {
   const qc = useQueryClient()
-  const { data, isPending } = useQuery({ queryKey: [queryKey], queryFn: list })
+  const { data, isPending } = useQuery({
+    ...query,
+    select: (result) => (Array.isArray(result) ? result : result.items),
+  })
   const refresh = () => {
-    void qc.invalidateQueries({ queryKey: [queryKey] })
+    void qc.invalidateQueries({ queryKey: query.queryKey })
   }
   const [editing, setEditing] = useState<R | null>(null)
   const del = useMutation({
@@ -192,19 +193,19 @@ function EditorCard<S extends z.ZodType>({
         f.nullable && v[f.name] === "" ? null : f.kind === "number" ? Number(v[f.name]) : v[f.name],
       ]),
     )
-  const [errors, setErrors] = useState<Record<string, string>>({})
   const form = useForm({
     defaultValues: initial,
+    validationLogic: revalidateLogic(),
+    validators: {
+      onDynamic: ({ value }) => {
+        const r = schema.safeParse(toValues(value))
+        if (r.success) return undefined
+        return { fields: Object.fromEntries(r.error.issues.map((i) => [String(i.path[0]), i.message])) }
+      },
+    },
     onSubmit: async ({ value, formApi }) => {
-      const values = toValues(value)
-      const r = schema.safeParse(values)
-      if (!r.success) {
-        setErrors(Object.fromEntries(r.error.issues.map((i) => [String(i.path[0]), i.message])))
-        return
-      }
-      setErrors({})
       try {
-        await onSave(r.data)
+        await onSave(schema.parse(toValues(value)))
         formApi.reset()
         toast.success(editing ? "已保存" : "建好了")
       } catch (e) {
@@ -238,12 +239,16 @@ function EditorCard<S extends z.ZodType>({
                       id={`crud-${fd.name}`}
                       value={String(f.state.value ?? "")}
                       onChange={(e) => f.handleChange(e.target.value)}
-                      aria-invalid={!!errors[fd.name]}
+                      aria-invalid={!f.state.meta.isValid}
                       className="min-h-24"
                     />
                   ) : fd.kind === "select" ? (
                     <Select value={String(f.state.value)} onValueChange={f.handleChange}>
-                      <SelectTrigger id={`crud-${fd.name}`} className="w-full">
+                      <SelectTrigger
+                        id={`crud-${fd.name}`}
+                        aria-invalid={!f.state.meta.isValid}
+                        className="w-full"
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -260,12 +265,12 @@ function EditorCard<S extends z.ZodType>({
                       type={fd.kind === "url" ? "url" : fd.kind === "number" ? "number" : "text"}
                       value={String(f.state.value ?? "")}
                       onChange={(e) => f.handleChange(e.target.value)}
-                      aria-invalid={!!errors[fd.name]}
+                      aria-invalid={!f.state.meta.isValid}
                       className={fd.kind === "url" ? "font-mono text-xs" : undefined}
                     />
                   )}
-                  {errors[fd.name] ? (
-                    <p className="text-xs text-destructive">{errors[fd.name]}</p>
+                  {f.state.meta.errors[0] ? (
+                    <p className="text-xs text-destructive">{String(f.state.meta.errors[0])}</p>
                   ) : (
                     fd.hint && <p className="text-xs text-muted-foreground">{fd.hint}</p>
                   )}

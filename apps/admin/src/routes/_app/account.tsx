@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { api, auth, unwrap } from "@/lib/api"
+import { auth, meQuery, siteQuery } from "@/lib/api"
 import { PageHeader } from "../_app"
 
 export const Route = createFileRoute("/_app/account")({ component: Account })
@@ -32,7 +32,7 @@ const errorOf = (r: { error?: { message?: string } | null } | undefined) => r?.e
 
 function ProfileCard() {
   const qc = useQueryClient()
-  const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => unwrap(api.admin.me.get()) })
+  const { data: me } = useQuery(meQuery)
   const [name, setName] = useState<string | null>(null)
   const save = useMutation({
     mutationFn: async () => {
@@ -41,7 +41,7 @@ function ProfileCard() {
     },
     onSuccess: () => {
       toast.success("已保存")
-      void qc.invalidateQueries({ queryKey: ["me"] })
+      void qc.invalidateQueries({ queryKey: meQuery.queryKey })
     },
     onError: (e) => toast.error(e.message),
   })
@@ -150,7 +150,7 @@ function PasswordCard() {
 /** 绑定的第三方登录账号：绑定后可以用 GitHub 直接登录后台 */
 function LinkedCard() {
   const qc = useQueryClient()
-  const { data: site } = useQuery({ queryKey: ["site"], queryFn: () => unwrap(api.site.get()) })
+  const { data: site } = useQuery(siteQuery)
   const accounts = useQuery({
     queryKey: ["accounts"],
     queryFn: async () => {

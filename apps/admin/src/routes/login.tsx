@@ -1,6 +1,8 @@
 import { useState } from "react"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useForm } from "@tanstack/react-form"
+import { useQueryClient } from "@tanstack/react-query"
+import { ApiError, messageOf } from "@driftlog/client"
 import { z } from "zod"
 import { toast } from "sonner"
 import { KeyRound } from "lucide-react"
@@ -8,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
-import { API_URL, api, auth } from "@/lib/api"
+import { API_URL, auth, meQuery } from "@/lib/api"
 
 export const Route = createFileRoute("/login")({
   validateSearch: z.object({ redirect: z.string().optional() }),
@@ -19,14 +21,21 @@ const schema = z.object({ email: z.email("邮箱格式不对"), password: z.stri
 
 function Login() {
   const navigate = useNavigate()
+  const qc = useQueryClient()
   const { redirect } = Route.useSearch()
   const [error, setError] = useState<string | null>(null)
   // 登录后查 /admin/me，不是站长就退出并提示
   const done = async () => {
-    const { error } = await api.admin.me.get()
-    if (error?.status === 403) {
-      await auth.signOut()
-      setError("这个账号不是站长。后台只有站长能进，读者账号请在博客前台用。")
+    try {
+      await qc.fetchQuery({ ...meQuery, staleTime: 0, retry: false })
+    } catch (e) {
+      qc.removeQueries({ queryKey: meQuery.queryKey })
+      if (e instanceof ApiError && e.status === 403) {
+        await auth.signOut()
+        setError("这个账号不是站长。后台只有站长能进，读者账号请在博客前台用。")
+      } else {
+        setError(`没能确认登录状态：${messageOf(e)}`)
+      }
       return
     }
     await navigate({ to: redirect ?? "/" })
