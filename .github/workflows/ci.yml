@@ -204,7 +204,7 @@ jobs:
           oauth-client-id: ${{ vars.TS_OAUTH_CLIENT_ID }}
           audience: ${{ vars.TS_AUDIENCE }}
           tags: tag:driftlog-ci
-          args: --accept-routes=false --accept-dns=false
+          args: --accept-dns=false --shields-up
           use-cache: false
           log-mode: quiet
       - name: 私网通知主机按摘要更新
@@ -213,6 +213,7 @@ jobs:
           DIGEST: ${{ needs.publish-api.outputs.digest }}
         shell: bash
         run: |
+          sudo tailscale set --accept-routes=false
           [[ "$HOST" =~ ^100\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$ && "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
           for i in {1..6}; do
             echo "通知主机，第 $i 次"
