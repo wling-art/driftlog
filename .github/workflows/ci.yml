@@ -5,8 +5,14 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
+  deployments: read
+  actions: read
 
 jobs:
   check:
@@ -31,27 +37,40 @@ jobs:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/driftlog
       REDIS_URL: redis://localhost:6379
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
       - name: 确定需要构建的应用
         id: changes
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if ! git rev-parse --verify -q "$BASE^{commit}" >/dev/null; then
-            BASE=$(git hash-object -t tree /dev/null)
+          api_base=$BASE
+          web_base=$BASE
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            repo="repos/$GITHUB_REPOSITORY"
+            api_base=$(gh api "$repo/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' || true)
+            # 发布只记录整个 production 任务的结果；部分失败时重发两端，避免把失败版本当作基线。
+            latest=$(gh api "$repo/deployments?environment=production&per_page=1" --jq '.[0] | select(.) | [.id,.sha] | @tsv' || true)
+            if [[ -n "$latest" ]]; then
+              read -r id sha <<< "$latest"
+              if [[ "$(gh api "$repo/deployments/$id/statuses?per_page=1" --jq '.[0].state')" == success ]]; then
+                web_base=$sha
+              fi
+            fi
           fi
           changed() {
-            local target=$1
-            shift
-            if ! git diff --quiet "$BASE" HEAD -- "$@" package.json bun.lock bunfig.toml tsconfig.json .github/workflows; then
+            local target=$1 base=$2
+            shift 2
+            if [[ -z "$base" ]] || ! git merge-base --is-ancestor "$base" HEAD ||
+              ! git diff --quiet "$base" HEAD -- "$@" package.json bun.lock bunfig.toml 'tsconfig*.json' .github/workflows; then
               echo "$target=true" >> "$GITHUB_OUTPUT"
             fi
           }
-          changed api apps/server packages/{db,markdown,schema} Dockerfile .dockerignore compose.yaml .env.example
-          changed blog apps/blog packages/{client,schema}
-          changed admin apps/admin packages/{client,schema,markdown}
+          changed api "$api_base" apps/server packages/{db,markdown,schema} Dockerfile .dockerignore compose.yaml .env.example
+          changed blog "$web_base" apps/blog packages/{client,schema}
+          changed admin "$web_base" apps/admin packages/{client,schema,markdown}
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
@@ -75,6 +94,16 @@ jobs:
         run: |
           docker compose --env-file .env.example config --no-env-resolution -q
           docker build -t driftlog-server:ci .
+          createdb --maintenance-db="$DATABASE_URL" driftlog_smoke
+          export DATABASE_URL="${DATABASE_URL%/*}/driftlog_smoke"
+          BETTER_AUTH_SECRET=$(openssl rand -hex 32)
+          export BETTER_AUTH_SECRET REDIS_URL=redis://localhost:6379/2
+          trap 'docker rm -fv driftlog-smoke >/dev/null' EXIT
+          docker run -d --name driftlog-smoke --network host -e DATABASE_URL -e REDIS_URL \
+            -e BETTER_AUTH_SECRET -e WORKER=off driftlog-server:ci
+          curl --fail --silent --show-error --retry 12 --retry-delay 1 --retry-connrefused \
+            --max-time 3 http://localhost:3900/health || { docker logs driftlog-smoke; exit 1; }
+          curl -fsS http://localhost:3900/entries/metadata | jq -e '. == []'
       - name: 构建博客
         if: steps.changes.outputs.blog == 'true'
         env:

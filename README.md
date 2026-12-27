@@ -138,7 +138,7 @@ docker compose -p OLD_PROJECT up -d --build
 
 Wrangler 登录后运行 `bun run deploy`。博客使用 Nitro 的 `cloudflare_module` 预设，后台使用静态资源 Worker，未知路径回退到 SPA。**该命令不部署 API。**
 
-GitHub Actions 的 CI 按改动范围构建。只有推送到 `main` 且同一次 CI 检查成功后，才按需发布受影响的博客或后台。部署需设置仓库变量 `CF_DEPLOY=true` 和密钥 `CLOUDFLARE_API_TOKEN`。手动触发 Deploy 会发布博客和后台。服务端不自动发布。
+GitHub Actions 的 CI 按改动范围构建。主分支的 API 镜像与上次成功的 CI 比较，并在新库上验证启动、迁移与健康接口。前后台与最近一次 `production` 部署比较，若该部署未成功或无法确认基线则两端都构建，避免漏发之前失败的变更。只有推送到 `main` 且同一次 CI 检查成功后，才按需发布受影响的博客或后台。部署需设置仓库变量 `CF_DEPLOY=true` 和密钥 `CLOUDFLARE_API_TOKEN`。手动触发 Deploy 会发布博客和后台。服务端不自动发布。
 
 ## 许可证
 

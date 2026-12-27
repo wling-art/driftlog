@@ -25,7 +25,7 @@ jobs:
       VITE_UMAMI_URL: ${{ vars.VITE_UMAMI_URL }}
       VITE_UMAMI_ID: ${{ vars.VITE_UMAMI_ID }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
