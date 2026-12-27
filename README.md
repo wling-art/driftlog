@@ -33,8 +33,22 @@ bun run lint           # oxlint
 bun run format         # bun fmt
 bun run test           # bun test
 bun run storybook      # 组件目录：博客 :6006、后台 :6007
-E2E_EMAIL=… E2E_PASSWORD=… bun run e2e   # Playwright；不给站长账号就跳过后台用例
+bun run e2e            # 不设站长凭据时只跑 Playwright 只读检查
 ```
+
+### Playwright
+
+- **只读**：不设 `E2E_EMAIL` 和 `E2E_PASSWORD`。默认启动或复用博客 :5173，需已有 API :3900；也可以用 `E2E_BLOG` 指向已启动的博客。不会启动后台。
+- **写入**：会发布并编辑文章、提交和审核评论。不要使用日常开发服务或真实数据。只给一项凭据，或给了凭据却没显式指定下列两个隔离地址，都会在启动前报错。
+
+先用本地空库和独立的 Redis DB 1 启动隔离 API :3901（`WORKER=off`、`ADMIN_URL=http://localhost:5175`、`BLOG_URL=http://localhost:5176`），准备好测试站长账号。单独启动后台 :5175 和博客 :5176，两者都设置 `VITE_API_URL=http://localhost:3901`。确认 API 连接的是隔离库再运行：
+
+```bash
+E2E_ADMIN=http://localhost:5175 E2E_BLOG=http://localhost:5176 \
+  E2E_EMAIL=… E2E_PASSWORD=… bun run e2e
+```
+
+写入模式不启动服务，只允许浏览器向同一主机的隔离 API :3901 写入。所有地址中的 `localhost` 可以统一换成 `127.0.0.1`。
 
 ## 博客前台
 

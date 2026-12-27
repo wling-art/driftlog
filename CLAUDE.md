@@ -11,12 +11,13 @@ bun run lint           # oxlint, type-aware (oxlint-tsgolint)
 bun run format         # bun fmt (reads .oxfmtrc.json); format:check for CI
 bun run test           # bun test --parallel: pure logic in apps/blog/test (seo, site helpers, feeds)
 bun run storybook     # component catalogs: blog :6006, admin :6007 (build:storybook builds both)
-E2E_EMAIL=… E2E_PASSWORD=… bun run e2e   # Playwright; admin cases skip without an owner account
+bun run e2e            # Playwright；不设站长凭据时只跑只读检查
 ```
 
 - Git hooks are lefthook (`lefthook.yml`, installed by `bun install`): pre-commit runs `bun fmt` on staged files (re-staged) and oxlint; pre-push runs `bun run typecheck` and `bun run test`. Skip with `--no-verify` or `LEFTHOOK=0`.
 - Vite must run under Bun: scripts use `bun --bun vite`. Plain `vite` runs on Node and breaks.
-- **Dev points at the real database** (`driftlog` on the home server). E2E creates posts, comments and an owner account, so **never run it against the normal dev servers**. Run an isolated stack on the local empty DB and Redis db 1, then point the tests at it:
+- **开发服务连接真实数据库**。不设 `E2E_EMAIL` 和 `E2E_PASSWORD` 时只跑只读检查：默认启动或复用博客 :5173（需已有 API :3900），指定 `E2E_BLOG` 则不启动服务。只给一项凭据会直接报错。
+- **写入测试只用隔离服务**，需预先创建测试站长账号。两项凭据齐全时，必须显式指定下列后台和博客地址，不启动或回退到开发服务；所有地址中的 `localhost` 可统一换成 `127.0.0.1`。浏览器只允许向同一主机的 API :3901 写入，运行前仍须确认 API 连接本地空库和 Redis DB 1。保持串行执行：发布并编辑文章 → 访客评论 → 站长审核 → 回复。
   ```bash
   # API :3901 (WORKER=off, DATABASE_URL=postgres://postgres@localhost:5432/driftlog, REDIS_URL=redis://localhost:6379/1,
   #   ADMIN_URL=http://localhost:5175, BLOG_URL=http://localhost:5176), admin :5175 and blog :5176 with VITE_API_URL=http://localhost:3901
