@@ -32,13 +32,20 @@
   }
 }
 
+.hero-win {
+  max-width: 100%;
+}
 .hero-win .win-body {
+  display: flex;
+  flex-direction: column;
   padding: 0;
   scrollbar-gutter: auto;
 }
 .hero {
   --harbor: url("./harbor-day.png");
+  flex: 1 0 auto;
   display: grid;
+  align-content: center;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-2) var(--space-5);
@@ -130,6 +137,7 @@
   color: var(--bg);
 }
 .hero-say {
+  flex: none;
   display: flex;
   gap: var(--space-3);
   align-items: center;
@@ -248,17 +256,20 @@
 }
 
 @container desktop (height < 670px) and (width > 1040px) {
-  .hero {
-    min-height: 0;
-    padding-block: var(--space-4);
-    background-size: min(45%, 480px) auto;
-    row-gap: var(--space-1);
-  }
-  .hero-title {
-    font-size: var(--px-3);
-  }
-  .hero-avatar img {
-    width: 96px;
+  /* 名片可以单独缩窄，短屏压缩不能覆盖插画排在下方的布局。 */
+  @container (width > 860px) {
+    .hero {
+      min-height: 0;
+      padding-block: var(--space-4);
+      background-size: min(45%, 480px) auto;
+      row-gap: var(--space-1);
+    }
+    .hero-title {
+      font-size: var(--px-3);
+    }
+    .hero-avatar img {
+      width: 96px;
+    }
   }
   .recent-win .entry-excerpt {
     -webkit-line-clamp: 1;

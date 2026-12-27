@@ -1,5 +1,10 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
-import { useNavigate } from "@tanstack/react-router"
+import { useMatches, useNavigate } from "@tanstack/react-router"
+
+// 地址栏在加载开始时就会变化，桌面应跟随当前实际显示的路由。
+export function usePagePath() {
+  return useMatches({ select: (matches) => matches.at(-1)?.pathname ?? "/" })
+}
 
 // 换页方向：导航前 markDirection，新页面挂载时 takeDirection 读出，用于入场动画
 export type Direction = "forward" | "back"

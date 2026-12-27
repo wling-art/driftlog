@@ -146,6 +146,33 @@ test("博客：回复时按 Esc 只取消回复，保留内容；再按 Esc 收�
   await expect(task).toBeFocused()
 })
 
+test("博客：归档加载期间保留原窗口，只在新页面就绪后切换", async ({ page }) => {
+  const gate = Promise.withResolvers<void>()
+  await page.route("**/entries/index?*", async (route) => {
+    await gate.promise
+    await route.continue()
+  })
+  await page.goto(BLOG)
+  await expect(page.locator("time.clock")).toBeVisible()
+  const home = page.locator("#hello")
+  const posts = page.locator('.folders a[href="/posts"]')
+  const close = home.getByRole("button", { name: "关闭「about.me」" })
+  const originalWidth = await home.evaluate((el) => el.clientWidth)
+  await close.press("Alt+Shift+ArrowLeft")
+  const width = await home.evaluate((el) => el.clientWidth)
+  expect(width).toBeLessThan(originalWidth)
+  try {
+    await posts.click()
+    await expect(posts).toHaveAttribute("aria-current", "page")
+    expect(await home.evaluate((el) => el.clientWidth)).toBe(width)
+    await expect(page.locator(".pathbar-last")).toHaveText(/首页/)
+  } finally {
+    gate.resolve()
+  }
+  await expect(page.locator("#posts")).toBeVisible()
+  await expect(page.locator(".pathbar-last")).toHaveText(/文章/)
+})
+
 test("博客：窄屏直接进归档，恢复窗口后能接着用键盘", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 680 })
   await page.goto(BLOG)

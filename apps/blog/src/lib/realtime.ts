@@ -1,17 +1,19 @@
 import { useEffect, useRef } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { useRouterState } from "@tanstack/react-router"
+import { useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 import { wsEvent } from "@driftlog/client"
 import { commentsQuery, invalidateEntryLists } from "./api"
 import { site, entryPath } from "./site"
+import { usePagePath } from "./keys"
 import { useUI } from "./store"
 
 /** 订阅服务端 WebSocket：在线人数和所在页面、新评论、新文章；断线后指数退避重连 */
 export function useRealtime() {
   const qc = useQueryClient()
   const setOnline = useUI((s) => s.setOnline)
-  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const pathname = usePagePath()
+  const navigate = useNavigate()
   const socket = useRef<WebSocket | null>(null)
   const path = useRef(pathname)
 
@@ -38,7 +40,7 @@ export function useRealtime() {
         else if (e.type === "entry.published") {
           void invalidateEntryLists(qc, e.entryType)
           toast(`刚发布：${e.title}`, {
-            action: { label: "去看看", onClick: () => location.assign(entryPath(e.entryType, e.slug)) },
+            action: { label: "去看看", onClick: () => void navigate({ to: entryPath(e.entryType, e.slug) }) },
           })
         }
       }
@@ -53,7 +55,7 @@ export function useRealtime() {
       clearTimeout(timer)
       ws?.close()
     }
-  }, [qc, setOnline])
+  }, [qc, setOnline, navigate])
 
   // 换页时告诉服务端
   useEffect(() => {

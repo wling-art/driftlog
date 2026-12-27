@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
-import { Link, useLocation, useRouter } from "@tanstack/react-router"
+import { Link, useRouter } from "@tanstack/react-router"
 import { messageOf } from "@driftlog/client"
 import {
   DesktopArea,
@@ -20,7 +20,7 @@ import { AccountDialog } from "@/components/account"
 import { StartMenu } from "@/components/start-menu"
 import { OnlineCount } from "@/components/online"
 import { ChevronLeft, Search } from "lucide-react"
-import { markDirection, takeDirection, useArrowNav } from "@/lib/keys"
+import { markDirection, takeDirection, useArrowNav, usePagePath } from "@/lib/keys"
 import { entryPath, formatDate, useHydrated } from "@/lib/site"
 import type { EntryCard } from "@/lib/api"
 
@@ -46,7 +46,7 @@ function guessCrumbs(pathname: string): Crumb[] {
 
 /** 任务栏上的地址栏：⌂ › 手记 › 专栏 › 标题，中间各段可点 */
 function PathBar() {
-  const pathname = useLocation({ select: (l) => l.pathname })
+  const pathname = usePagePath()
   const given = useUI((s) => s.crumbs)
   const crumbs = given ?? guessCrumbs(pathname)
   const last = crumbs.length - 1
@@ -136,7 +136,7 @@ export function SiteShell({
   crumbs?: Crumb[]
   children: ReactNode
 }) {
-  const pathname = useLocation({ select: (l) => l.pathname })
+  const pathname = usePagePath()
   const setCrumbs = useUI((s) => s.setCrumbs)
   const crumbKey = JSON.stringify(crumbs ?? null)
   useEffect(() => {
