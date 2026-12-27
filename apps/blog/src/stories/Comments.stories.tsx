@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { delay, http, HttpResponse } from "msw"
-import { Comments } from "@/components/comments"
+import { Comments } from "@/features/comments/comments"
 import type { Comment } from "@/lib/api"
 import { site } from "@/lib/site"
 import { commentsHandler } from "../mocks/handlers"

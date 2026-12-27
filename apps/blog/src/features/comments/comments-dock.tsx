@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { AnimatePresence, motion } from "motion/react"
 import { TaskbarButton, useWindowDrag } from "@/components/boring"
-import { Comments } from "@/components/comments"
+import { Comments } from "./comments"
 import { commentsQuery } from "@/lib/api"
 import { useUI } from "@/lib/store"
 

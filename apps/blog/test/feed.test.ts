@@ -1,5 +1,9 @@
 import { expect, mock, test } from "bun:test"
 
+import { atom, rss, sitemap } from "../src/server/feed"
+import { site } from "../src/lib/site"
+import { mockApi } from "./mock-api"
+
 const recent = [
   {
     type: "post",
@@ -38,22 +42,16 @@ const metadata = [
     publishedAt: null,
   },
 ]
-const ok = (data: unknown) => Promise.resolve({ data, error: null })
-const feed = mock(() => ok(recent))
-const getMetadata = mock((): Promise<unknown> => ok(metadata))
+const feed = mock((_scope: string | null) => Response.json(recent))
+const getMetadata = mock(() => Response.json(metadata))
 
-await mock.module("../src/lib/api", () => ({
-  api: {
-    entries: {
-      feed: { get: feed },
-      metadata: { get: getMetadata },
-    },
-    site: { get: () => ok({ title: "站名", description: "描述", owner: { name: "作者" } }) },
-  },
-}))
-
-const { atom, rss, sitemap } = await import("../src/server/feed")
-const { site } = await import("../src/lib/site")
+mockApi(({ pathname, searchParams }) => {
+  if (pathname === "/site")
+    return Response.json({ title: "站名", description: "描述", owner: { name: "作者" } })
+  if (pathname === "/entries/feed") return feed(searchParams.get("scope"))
+  if (pathname === "/entries/metadata") return getMetadata()
+  throw new Error(pathname)
+})
 
 test("sitemap 列出固定页面和全部内容，地址转义", async () => {
   feed.mockClear()
@@ -71,7 +69,7 @@ test("RSS 和 Atom 都只请求最近的订阅内容", async () => {
     feed.mockClear()
     await render()
     expect(feed).toHaveBeenCalledTimes(1)
-    expect(feed).toHaveBeenCalledWith({ query: { scope: "recent" } })
+    expect(feed).toHaveBeenCalledWith("recent")
   }
 })
 
@@ -84,11 +82,11 @@ test("RSS 标题转义，正文里的 ]]> 不会提前结束 CDATA", async () =>
 })
 
 test("旧 API 没有元数据接口、忽略订阅筛选时仍保留站点地图和订阅范围", async () => {
-  getMetadata.mockResolvedValueOnce({ data: null, error: { status: 404, value: "NOT_FOUND" } })
+  getMetadata.mockReturnValueOnce(Response.json("NOT_FOUND", { status: 404 }))
   const full = [metadata[2], ...Array.from({ length: 31 }, () => recent[0])]
-  feed.mockImplementationOnce(() => ok(full))
+  feed.mockReturnValueOnce(Response.json(full))
   expect(await (await sitemap()).text()).toContain("/about</loc>")
-  feed.mockImplementationOnce(() => ok(full))
+  feed.mockReturnValueOnce(Response.json(full))
   const xml = await (await rss()).text()
   expect(xml).not.toContain("关于")
   expect(xml.match(/<item>/g)).toHaveLength(30)

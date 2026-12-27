@@ -3,7 +3,7 @@ import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from "@tanst
 import type { QueryClient } from "@tanstack/react-query"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { SearchPanel } from "@/components/search"
+import { SearchPanel } from "@/features/search"
 import { AppShell, ErrorWindow, NotFound } from "@/components/site"
 import { MotionConfig } from "motion/react"
 import { useRealtime } from "@/lib/realtime"
@@ -45,21 +45,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       ...(umami ? umami.scripts.map((src) => ({ src, defer: true, "data-website-id": umami.id })) : []),
     ],
   }),
+  shellComponent: Document,
   component: () => (
-    <Document>
-      <AppShell>
-        <Outlet />
-      </AppShell>
-    </Document>
+    <AppShell>
+      <Outlet />
+    </AppShell>
   ),
   notFoundComponent: NotFound,
-  errorComponent: ({ error, reset }) => (
-    <Document>
-      <AppShell>
-        <ErrorWindow error={error} reset={reset} />
-      </AppShell>
-    </Document>
-  ),
+  errorComponent: ErrorWindow,
 })
 
 function Document({ children }: { children: ReactNode }) {

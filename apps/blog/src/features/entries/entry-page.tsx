@@ -1,20 +1,20 @@
 import { useEffect } from "react"
-import { Link, notFound, redirect } from "@tanstack/react-router"
+import { Link } from "@tanstack/react-router"
 import { toast } from "sonner"
-import { useQuery, type QueryClient } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { unwrap } from "@driftlog/client"
 import { ChevronLeft, ChevronRight, MessageSquare } from "lucide-react"
 import { Window } from "@/components/boring"
-import { Article } from "@/components/article"
+import { Article } from "./article"
 import { LikeButton } from "@/components/like-button"
 import { BackLink, SiteShell } from "@/components/site"
-import { TocButton, TocPanel } from "@/components/toc"
+import { TocButton, TocPanel } from "./toc"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { api, commentsQuery, entryQuery, isNotFound, useSite, type Entry } from "@/lib/api"
+import { api, commentsQuery, useSite, type Entry } from "@/lib/api"
 import { markDirection, useArrowNav } from "@/lib/keys"
 import { useUI, type Crumb } from "@/lib/store"
-import { entryPath, formatDate, readingMinutes, site, typeLabel, type EntryType } from "@/lib/site"
+import { entryPath, formatDate, readingMinutes, site, typeLabel } from "@/lib/site"
 
 /** 上一级：文章、手记回列表，页面回首页 */
 const upOf = {
@@ -199,21 +199,6 @@ function BarNav({
       </TooltipContent>
     </Tooltip>
   )
-}
-
-/** 详情页 loader：404 时查旧 slug，找到就 301 到新地址，否则 notFound */
-export async function loadEntry(qc: QueryClient, type: EntryType, slug: string, lang?: string) {
-  try {
-    return await qc.fetchQuery(entryQuery(type, slug, lang))
-  } catch (e) {
-    if (!isNotFound(e)) throw e
-    const moved = await unwrap(api.entries.resolve.get({ query: { type, slug } })).catch((err) => {
-      if (isNotFound(err)) return null
-      throw err
-    })
-    if (moved) throw redirect({ href: entryPath(type, moved.slug), statusCode: 301 })
-    throw notFound()
-  }
 }
 
 /** 版权声明卡片：作者、链接、发布 / 更新日期、CC BY-NC-SA 4.0 */

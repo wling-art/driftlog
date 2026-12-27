@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { z } from "zod"
-import { EntryPage, loadEntry } from "@/components/entry-page"
+import { EntryPage } from "@/features/entries/entry-page"
+import { loadEntry } from "@/features/entries/loader"
 import { entryHead } from "@/lib/seo"
 import { siteOf } from "@/lib/site"
 

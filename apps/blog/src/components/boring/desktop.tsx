@@ -288,6 +288,12 @@ export function Window({
  */
 let topZ = 1
 const canDrag = () => window.matchMedia("(min-width: 761px)").matches
+const arrowDeltas: Record<string, [number, number]> = {
+  ArrowLeft: [-16, 0],
+  ArrowRight: [16, 0],
+  ArrowUp: [0, -16],
+  ArrowDown: [0, 16],
+}
 
 export function useWindowDrag(ref: React.RefObject<HTMLElement | null>) {
   const offset = React.useRef({ x: 0, y: 0 })
@@ -392,15 +398,17 @@ export function useWindowDrag(ref: React.RefObject<HTMLElement | null>) {
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    const d = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] }[e.key]
-    if (!e.altKey || !d || !canDrag()) return
+    const delta = arrowDeltas[e.key]
+    const el = ref.current
+    if (!e.altKey || !delta || !el || !canDrag()) return
+    const [dx, dy] = delta
     e.preventDefault()
     raise()
     if (e.shiftKey) {
-      const r = ref.current!.getBoundingClientRect()
-      return resize(r.width + d[0], r.height + d[1])
+      const r = el.getBoundingClientRect()
+      return resize(r.width + dx, r.height + dy)
     }
-    const next = clamp(offset.current.x + d[0], offset.current.y + d[1])
+    const next = clamp(offset.current.x + dx, offset.current.y + dy)
     apply(next.x, next.y)
   }
 

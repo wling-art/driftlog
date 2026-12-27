@@ -73,7 +73,8 @@ function useViewportBand(items: TocItem[], wrap: React.RefObject<HTMLDivElement 
   const [current, setCurrent] = useState<string | null>(null)
   useLayoutEffect(() => {
     const track = wrap.current
-    if (!track || !items.length) return
+    const first = items[0]
+    if (!track || !first) return
     const box = scrollerOf()
     const page = box === document.scrollingElement
     const target: HTMLElement | Window = page ? window : box
@@ -92,15 +93,17 @@ function useViewportBand(items: TocItem[], wrap: React.RefObject<HTMLDivElement 
       const end = prose ? prose.getBoundingClientRect().bottom - boxTop + box.scrollTop : box.scrollHeight
       const lis = [...track.querySelectorAll<HTMLElement>(".toc-list > li")]
       const tops = lis.map((li) => li.offsetTop)
-      const tEnd = lis.length ? lis[lis.length - 1].offsetTop + lis[lis.length - 1].offsetHeight : 0
+      const lastLi = lis.at(-1)
+      const tEnd = lastLi ? lastLi.offsetTop + lastLi.offsetHeight : 0
       // 正文纵坐标按所在节的比例映射到目录纵坐标
       const map = (y: number) => {
-        if (!(y > heads[0])) return tops[0] ?? 0
-        for (let i = 0; i < heads.length; i++) {
+        if (!(y > (heads[0] ?? NaN))) return tops[0] ?? 0
+        for (const [i, head] of heads.entries()) {
           const next = heads[i + 1] ?? end
           if (y < next || i === heads.length - 1) {
-            const r = Math.min(1, Math.max(0, (y - heads[i]) / Math.max(1, next - heads[i])))
-            return tops[i] + ((tops[i + 1] ?? tEnd) - tops[i]) * r
+            const top = tops[i] ?? tEnd
+            const r = Math.min(1, Math.max(0, (y - head) / Math.max(1, next - head)))
+            return top + ((tops[i + 1] ?? tEnd) - top) * r
           }
         }
         return tEnd
@@ -112,15 +115,15 @@ function useViewportBand(items: TocItem[], wrap: React.RefObject<HTMLDivElement 
       track.style.setProperty("--band-top", `${bandTop}px`)
       track.style.setProperty("--band-h", `${bandBottom - bandTop}px`)
       // 标记可见的节
-      let now: string | null = null
+      let now = first.id
       lis.forEach((li, i) => {
-        const from = heads[i]
+        const item = items[i]
+        const from = heads[i] ?? NaN
         const to = heads[i + 1] ?? end
         const seen = to > vTop && from < vBottom
         li.toggleAttribute("data-seen", seen)
-        if (from <= vTop + viewH * 0.3) now = items[i].id
+        if (item && from <= vTop + viewH * 0.3) now = item.id
       })
-      now ??= items[0].id
       if (now !== last) {
         last = now
         setCurrent(now)

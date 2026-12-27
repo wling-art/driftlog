@@ -15,7 +15,7 @@ import {
 } from "@/components/boring"
 import { Button } from "@/components/ui/button"
 import { useUI, type Crumb } from "@/lib/store"
-import { CommentsFloat, CommentsTaskItem } from "@/components/comments-dock"
+import { CommentsFloat, CommentsTaskItem } from "@/features/comments/comments-dock"
 import { AccountDialog } from "@/components/account"
 import { StartMenu } from "@/components/start-menu"
 import { OnlineCount } from "@/components/online"
@@ -258,23 +258,24 @@ export function NotFound() {
   )
 }
 
-export function ErrorWindow({ error, reset }: { error: unknown; reset: () => void }) {
+// 根路由的 /site 也可能失败，错误页不能挂载读取站点设置的开始菜单和账号弹窗。
+export function ErrorWindow({ error }: { error: unknown }) {
   const router = useRouter()
+  useScrollKeys()
   return (
-    <SiteShell>
-      <Window id="error" name="error.log" title="服务器摆烂了" rule="// 不是你的问题。再试一次，多半就好了">
-        <p className="muted mb-(--space-4) font-mono text-(length:--text-sm)">{messageOf(error)}</p>
-        <Button
-          variant="primary"
-          onClick={() => {
-            reset()
-            void router.invalidate()
-          }}
-        >
-          重试
-        </Button>
-      </Window>
-    </SiteShell>
+    <div data-slot="desktop" className="screen">
+      <SiteShell>
+        <Window id="error" name="error.log" title="服务器摆烂了" rule="// 不是你的问题。再试一次，多半就好了">
+          <p className="muted mb-(--space-4) font-mono text-(length:--text-sm)">{messageOf(error)}</p>
+          <Button variant="primary" onClick={() => void router.invalidate()}>
+            重试
+          </Button>
+        </Window>
+      </SiteShell>
+      <Taskbar items={[{ href: "/", label: "首页" }]}>
+        <span id="tb-closed" className="tb-closed" />
+      </Taskbar>
+    </div>
   )
 }
 

@@ -31,7 +31,6 @@ export function Hero({ info, say }: { info: SiteSettings; say: Say }) {
     .split(/[｜|]/)
     .map((t) => t.trim())
     .filter((t) => t && t !== info.owner.name)
-  const links = Object.entries(info.owner.socials).filter(([k, v]) => v && socials[k])
 
   return (
     <Window id="hello" name="about.me" className="hero-win win-fixed">
@@ -57,8 +56,9 @@ export function Hero({ info, say }: { info: SiteSettings; say: Say }) {
             </ul>
           )}
           <ul className="hero-links" aria-label="在别处找到我">
-            {links.map(([k, v]) => {
+            {Object.entries(info.owner.socials).map(([k, v]) => {
               const s = socials[k]
+              if (!v || !s || !Object.hasOwn(socials, k)) return null
               return (
                 <li key={k}>
                   <a

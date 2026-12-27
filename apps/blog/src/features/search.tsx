@@ -34,7 +34,7 @@ export function SearchPanel() {
 
   const { data, isFetching, isError } = useQuery({
     queryKey: ["search", debounced],
-    queryFn: () => unwrap(api.search.get({ query: { q: debounced, limit: 8 } })),
+    queryFn: () => unwrap(api.search.get({ query: { q: debounced } })),
     enabled: open && debounced.length > 0,
     placeholderData: (prev) => prev,
   })

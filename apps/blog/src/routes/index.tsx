@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { Link, createFileRoute } from "@tanstack/react-router"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { Window } from "@/components/boring"
@@ -9,12 +8,15 @@ import { entriesQuery, saysQuery, useSite } from "@/lib/api"
 import { site, siteOf } from "@/lib/site"
 
 export const Route = createFileRoute("/")({
-  loader: ({ context }) =>
-    Promise.all([
+  loader: async ({ context }) => {
+    await Promise.all([
       context.queryClient.ensureQueryData(entriesQuery("post")),
       context.queryClient.ensureQueryData(entriesQuery("note")),
       context.queryClient.ensureQueryData(saysQuery()),
-    ]),
+    ])
+    // 服务端和水合时按同一个 UTC 日期选一言。
+    return { day: Math.floor(Date.now() / 86_400_000) }
+  },
   head: ({ matches }) => {
     const s = siteOf(matches)
     return {
@@ -40,9 +42,8 @@ function Home() {
   const { data: posts } = useSuspenseQuery(entriesQuery("post"))
   const { data: notes } = useSuspenseQuery(entriesQuery("note"))
   const { data: says } = useSuspenseQuery(saysQuery())
-  // 一言：按 UTC 日期每天换一条
-  const [day] = useState(() => Math.floor(Date.now() / 86_400_000))
-  const say = says.length ? says[day % says.length] : null
+  const { day } = Route.useLoaderData()
+  const say = says.length ? (says[day % says.length] ?? null) : null
 
   return (
     <SiteShell

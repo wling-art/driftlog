@@ -2,7 +2,6 @@ import { queryOptions, useSuspenseQuery, type QueryClient } from "@tanstack/reac
 import { ApiError, createClient, unwrap } from "@driftlog/client"
 import { site, type EntryType } from "./site"
 
-// core 里的 Eden Treaty 客户端，类型来自服务端
 export const api = createClient(site.api)
 
 /** 某类最近的 10 篇和总数 */
