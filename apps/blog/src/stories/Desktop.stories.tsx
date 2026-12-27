@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { useState } from "react"
+import { Button } from "@/components/ui/button"
 import { DesktopArea, DesktopProvider, Folder, Folders, Taskbar, Window, Windows } from "@/components/boring"
 
 const meta = { title: "Boring/Desktop" } satisfies Meta
@@ -19,6 +21,32 @@ export const 窗口: Story = {
       </DesktopProvider>
     </div>
   ),
+}
+
+export const 正文显影: Story = {
+  render: function InkReveal() {
+    const [replay, setReplay] = useState(0)
+    return (
+      <div className="screen" data-entered="">
+        <DesktopArea data-scene="read" className="has-toc">
+          <Windows>
+            <Window
+              id="ferry"
+              name="ferry.md"
+              title="最后一班渡轮"
+              rule="// 随笔 · 12 月 25 日"
+              controls={<Button onClick={() => setReplay((n) => n + 1)}>重播</Button>}
+            >
+              <div key={replay} className="prose">
+                <p>码头上的钟刚过六点。海面还压着一层雾，远处的防波堤只剩下一条细线。</p>
+                <p>售票员递来一张薄薄的船票。背面印着一幅蓝色的小地图，沿着折痕，岛上的路断成了两截。</p>
+              </div>
+            </Window>
+          </Windows>
+        </DesktopArea>
+      </div>
+    )
+  },
 }
 
 export const 文件夹和多个窗口: Story = {

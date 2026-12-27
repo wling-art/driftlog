@@ -526,6 +526,43 @@ body {
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .wins .win-body > .rule ~ :not([aria-busy="true"]) {
+    animation: ink-in var(--duration-enter) var(--ease-move);
+  }
+  .screen[data-entered] .wins .win-body > h2 ~ * {
+    animation:
+      fade-in var(--duration-enter) var(--ease-enter),
+      ink-in var(--duration-pop) var(--ease-move);
+  }
+  .screen .wins .win-body > h2 ~ :focus-within {
+    animation-duration: 0s;
+  }
+}
+
+/* 固定点阵只透出部分笔画，斜向渐变补齐笔画；遮罩按屏高平铺，不随文章长度拉伸。 */
+@keyframes ink-in {
+  from,
+  to {
+    mask-image:
+      linear-gradient(125deg, #000 42%, transparent 60%),
+      repeating-conic-gradient(#000a 0 25%, transparent 0 50%);
+    mask-size:
+      calc(300% + 100vh) 100vh,
+      4px 4px;
+  }
+  from {
+    mask-position:
+      92% 0,
+      0 0;
+  }
+  to {
+    mask-position:
+      0 0,
+      0 0;
+  }
+}
+
 /* ── Driftlog：两栏时每栏最多一屏高，放不下时窗口压缩、各自滚动；.win-fixed 不压缩 ── */
 @media (min-width: 1280px) {
   .wins-main,
