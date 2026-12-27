@@ -16,8 +16,17 @@ export function patchOf<T extends Record<string, z.ZodType>>(schema: z.ZodObject
   return z.object(shape) as unknown as z.ZodObject<{ [K in keyof T]: z.ZodOptional<NoDefault<T[K]>> }>
 }
 
-export const entryType = z.enum(["post", "note", "page"])
+export const entryTypes = ["post", "note", "page"] as const
+export const entryType = z.enum(entryTypes)
 export type EntryType = z.infer<typeof entryType>
+
+export const entryTypeLabel = {
+  post: "文章",
+  note: "手记",
+  page: "页面",
+} as const satisfies Record<EntryType, string>
+export const entryPath = (type: EntryType, slug: string) =>
+  type === "page" ? `/${slug}` : `/${type}s/${slug}`
 
 export const slug = z
   .string()
@@ -66,7 +75,8 @@ export const categoryInput = z.object({
 })
 export type CategoryInput = z.infer<typeof categoryInput>
 
-export const commentStatus = z.enum(["pending", "approved", "spam"])
+export const commentStatuses = ["pending", "approved", "spam"] as const
+export const commentStatus = z.enum(commentStatuses)
 export type CommentStatus = z.infer<typeof commentStatus>
 
 export const commentInput = z.object({
@@ -119,8 +129,10 @@ export const sayInput = z.object({
 
 export const thoughtInput = z.object({ content: z.string().min(1, "说点什么").max(2000) })
 
-export const linkType = z.enum(["friend", "collection"])
-export const linkState = z.enum(["approved", "pending", "outdated", "rejected"])
+export const linkTypes = ["friend", "collection"] as const
+export const linkStates = ["approved", "pending", "outdated", "rejected"] as const
+export const linkType = z.enum(linkTypes)
+export const linkState = z.enum(linkStates)
 export const linkInput = z.object({
   name: z.string().min(1, "站名不能空").max(64),
   url: httpUrl("网址格式不对"),

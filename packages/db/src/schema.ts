@@ -12,7 +12,15 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core"
-import type { TocItem } from "@driftlog/schema"
+import {
+  commentStatuses,
+  entryTypes,
+  linkStates,
+  linkTypes,
+  type AiSettingsInput,
+  type SiteSettingsInput,
+  type TocItem,
+} from "@driftlog/schema"
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
 const updatedAt = () =>
@@ -90,8 +98,8 @@ export const passkey = pgTable("passkey", {
 })
 
 // ---------- 内容 ----------
-export const entryType = pgEnum("entry_type", ["post", "note", "page"])
-export const commentStatus = pgEnum("comment_status", ["pending", "approved", "spam"])
+export const entryType = pgEnum("entry_type", entryTypes)
+export const commentStatus = pgEnum("comment_status", commentStatuses)
 
 export const categories = pgTable("categories", {
   id: serial("id").primaryKey(),
@@ -264,8 +272,8 @@ export const thoughts = pgTable("thoughts", {
   updatedAt: updatedAt(),
 })
 
-export const linkType = pgEnum("link_type", ["friend", "collection"])
-export const linkState = pgEnum("link_state", ["approved", "pending", "outdated", "rejected"])
+export const linkType = pgEnum("link_type", linkTypes)
+export const linkState = pgEnum("link_state", linkStates)
 
 // 友链
 export const links = pgTable("links", {
@@ -297,12 +305,7 @@ export const projects = pgTable("projects", {
 })
 
 // 站点设置：只有 id = 1 一行
-export type SiteSettings = {
-  title: string
-  description: string
-  keywords: string[]
-  owner: { name: string; introduce: string; avatar: string | null; socials: Record<string, string> }
-}
+export type SiteSettings = SiteSettingsInput
 export const siteSettings = pgTable("site_settings", {
   id: integer("id").primaryKey().default(1),
   value: jsonb("value").$type<SiteSettings>().notNull(),
@@ -311,18 +314,8 @@ export const siteSettings = pgTable("site_settings", {
 })
 
 // AI 设置：只有一行（id = 1）
-export type AiSettings = {
-  providers: {
-    id: string
-    name: string
-    endpoint: string
-    apiKey: string
-    defaultModel: string
-    enabled: boolean
-  }[]
-  translation: { enabled: boolean; providerId: string; model: string; languages: string[] }
-  summary: { enabled: boolean; providerId: string; model: string }
-  moderation: { enabled: boolean; providerId: string; model: string }
+export type AiSettings = Omit<AiSettingsInput, "providers"> & {
+  providers: (AiSettingsInput["providers"][number] & { apiKey: string })[]
 }
 export const aiSettings = pgTable("ai_settings", {
   id: integer("id").primaryKey().default(1),
