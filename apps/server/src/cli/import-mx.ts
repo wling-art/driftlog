@@ -30,7 +30,7 @@ import { db } from "../lib/db"
 import { fetchLinkMeta } from "../lib/linkcard"
 import { extractFileHashes, publicFile, saveUpload, syncRefs } from "../lib/files"
 import { invalidate, redis } from "../lib/redis"
-import { meili, setupSearch, syncSearch } from "../lib/search"
+import { rebuildSearch } from "../lib/search"
 
 const SRC = process.env.MX_DATABASE_URL
 if (!SRC) throw new Error("设置 MX_DATABASE_URL（源库 mx_core 的连接串）")
@@ -143,7 +143,6 @@ const summaries = new Map(
   ),
 )
 const entryId = new Map<string, number>() // 源 id → 新 id
-const entryIds: number[] = []
 
 async function upsertEntry(
   source: Row,
@@ -172,7 +171,6 @@ async function upsertEntry(
     .onConflictDoUpdate({ target: entries.legacyId, set: full })
     .returning({ id: entries.id })
   entryId.set(source.id, row!.id)
-  entryIds.push(row!.id)
   await syncRefs(row!.id, extractFileHashes(body, values.cover))
 }
 
@@ -365,14 +363,9 @@ for (const p of await src`select * from projects order by created_at`) {
 log("项目", (await src`select count(*)::int n from projects`)[0].n)
 
 // ---------- 重建搜索、清缓存 ----------
-await setupSearch().catch(() => {})
-await meili
-  .index("entries")
-  .deleteAllDocuments()
-  .waitTask()
-  .catch(() => {})
-for (const id of entryIds)
-  await syncSearch(id).catch((e) => console.warn(`  ! 搜索同步失败 #${id}：${messageOf(e)}`))
+await rebuildSearch((error, firstId, lastId) =>
+  console.warn(`  ! 搜索同步失败 #${firstId} 至 #${lastId}：${messageOf(error)}`),
+).catch((error) => console.warn(`  ! 搜索重建失败：${messageOf(error)}`))
 await invalidate()
 log("迁移的图片", [...moved.values()].filter(Boolean).length)
 const [total] = await db.select({ n: sql<number>`count(*)::int` }).from(entries)

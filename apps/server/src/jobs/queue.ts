@@ -2,18 +2,17 @@ import { Queue, Worker, createBunRedisClient, type Job } from "bullmq"
 import { RedisClient } from "bun"
 import { eq, sql } from "drizzle-orm"
 import { comments, entries, translations, user } from "@driftlog/db"
-import { renderMarkdown } from "@driftlog/markdown"
+import { entryPath } from "@driftlog/schema"
 import { env } from "../env"
 import { db } from "../lib/db"
 import { log } from "../lib/log"
 import { getAiSettings, moderate, summarize } from "../lib/ai"
-import { translateEntry } from "../lib/translate"
+import { saveTranslation, translateEntry } from "../lib/translate"
 import { syncSearch } from "../lib/search"
 import { scanOrphans } from "../lib/files"
 import { createBackup } from "../lib/backup"
 import { sendCommentMail } from "../lib/mail"
 import { broadcast } from "../lib/realtime"
-import { fetchLinkMeta } from "../lib/linkcard"
 import { invalidate } from "../lib/redis"
 
 const connection = () => createBunRedisClient(new RedisClient(env.REDIS_URL))
@@ -61,8 +60,8 @@ export async function enqueueTranslate(id: number, lang: string) {
 
 const handlers: { [N in Name]: (data: Jobs[N]) => Promise<unknown> } = {
   async "entry.saved"({ id, bodyChanged }) {
-    await syncSearch(id)
     const [e] = await db.select().from(entries).where(eq(entries.id, id))
+    await syncSearch(id, e)
     if (!e?.published) return
     const ai = await getAiSettings()
     if (ai.summary.enabled && e.type !== "page" && (!e.summary || bodyChanged)) {
@@ -100,7 +99,7 @@ const handlers: { [N in Name]: (data: Jobs[N]) => Promise<unknown> } = {
 
     const [e] = await db.select().from(entries).where(eq(entries.id, c.entryId))
     if (!e) return
-    const url = `${env.BLOG_URL}/${e.type === "page" ? "" : `${e.type}s/`}${e.slug}#comment-${c.id}`
+    const url = `${env.BLOG_URL}${entryPath(e.type, e.slug)}#comment-${c.id}`
     const base = { title: e.title, author: c.author, body: c.body, url }
     const [owner] = await db.select({ email: user.email }).from(user).where(eq(user.role, "owner"))
     const ownerEmail = env.OWNER_EMAIL ?? owner?.email
@@ -114,13 +113,7 @@ const handlers: { [N in Name]: (data: Jobs[N]) => Promise<unknown> } = {
     const [e] = await db.select().from(entries).where(eq(entries.id, id))
     if (!e) return
     const t = await translateEntry(e.title, e.body, lang)
-    const { html } = await renderMarkdown(t.body, { resolveLinkCard: fetchLinkMeta })
-    const row = { title: t.title, body: t.body, html, model: t.model }
-    await db
-      .insert(translations)
-      .values({ entryId: id, lang, ...row })
-      .onConflictDoUpdate({ target: [translations.entryId, translations.lang], set: row })
-    await invalidate()
+    await saveTranslation(id, lang, t)
   },
 
   "orphan.scan": () => scanOrphans(),

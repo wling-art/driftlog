@@ -1,13 +1,12 @@
 import { Elysia } from "elysia"
 import { z } from "zod"
-import { and, eq, inArray } from "drizzle-orm"
+import { and, eq, inArray, sql } from "drizzle-orm"
 import { aiSettings, entries, translations, type AiSettings } from "@driftlog/db"
 import { aiSettingsInput, messageOf, translationInput } from "@driftlog/schema"
-import { renderMarkdown } from "@driftlog/markdown"
 import { authPlugin } from "../auth"
 import { db } from "../lib/db"
 import { getAiSettings, testModel } from "../lib/ai"
-import { fetchLinkMeta } from "../lib/linkcard"
+import { saveTranslation } from "../lib/translate"
 import { invalidate } from "../lib/redis"
 import { enqueueTranslate, isJob, queue } from "../jobs/queue"
 
@@ -78,47 +77,52 @@ export const aiRoutes = new Elysia({ prefix: "/admin", tags: ["ai"] })
           lang: translations.lang,
           updatedAt: translations.updatedAt,
           model: translations.model,
-          editable: translations.body,
+          editable: sql<boolean>`${translations.body} <> ''`,
         })
         .from(translations),
       queue.getJobs(["waiting", "delayed"]),
       queue.getJobs(["active"]),
       queue.getJobs(["failed"]),
     ])
-    const state: Record<string, { state: "waiting" | "active" | "failed"; error?: string }> = {}
-    const mark = (jobs: typeof waiting, s: "waiting" | "active" | "failed") => {
+    const byEntry = Map.groupBy(rows, (r) => r.entryId)
+    const langs = new Set(ai.translation.languages)
+    for (const r of rows) langs.add(r.lang)
+
+    type JobStatus = { state: "waiting" | "active" | "failed"; error?: string }
+    const jobsByEntry = new Map<number, Map<string, JobStatus>>()
+    const mark = (jobs: typeof waiting, state: JobStatus["state"]) => {
       for (const j of jobs) {
         if (!isJob(j, "translate")) continue
-        const d = j.data
-        state[`${d.id}:${d.lang}`] = s === "failed" ? { state: s, error: j.failedReason } : { state: s }
+        const { id, lang } = j.data
+        if (!langs.has(lang)) continue
+        let byLang = jobsByEntry.get(id)
+        if (!byLang) {
+          byLang = new Map()
+          jobsByEntry.set(id, byLang)
+        }
+        byLang.set(lang, state === "failed" ? { state, error: j.failedReason } : { state })
       }
     }
     mark(failed, "failed")
     mark(waiting, "waiting")
     mark(active, "active")
-    const langs = new Set(ai.translation.languages)
-    for (const r of rows) langs.add(r.lang)
     return {
       enabled: ai.translation.enabled,
       languages: [...langs],
       items: list.map((e) => ({
         ...e,
         translations: Object.fromEntries(
-          rows
-            .filter((r) => r.entryId === e.id)
-            .map((r) => [
-              r.lang,
-              {
-                updatedAt: r.updatedAt,
-                model: r.model,
-                editable: r.editable !== "",
-                stale: e.updatedAt > r.updatedAt,
-              },
-            ]),
+          (byEntry.get(e.id) ?? []).map((r) => [
+            r.lang,
+            {
+              updatedAt: r.updatedAt,
+              model: r.model,
+              editable: r.editable,
+              stale: e.updatedAt > r.updatedAt,
+            },
+          ]),
         ),
-        jobs: Object.fromEntries(
-          [...langs].flatMap((l) => (state[`${e.id}:${l}`] ? [[l, state[`${e.id}:${l}`]]] : [])),
-        ),
+        jobs: Object.fromEntries(jobsByEntry.get(e.id) ?? []),
       })),
     }
   })
@@ -137,13 +141,7 @@ export const aiRoutes = new Elysia({ prefix: "/admin", tags: ["ai"] })
   .put(
     "/translations/:id/:lang",
     async ({ params, body }) => {
-      const { html } = await renderMarkdown(body.body, { resolveLinkCard: fetchLinkMeta })
-      const row = { title: body.title, body: body.body, html, model: null }
-      await db
-        .insert(translations)
-        .values({ entryId: params.id, lang: params.lang, ...row })
-        .onConflictDoUpdate({ target: [translations.entryId, translations.lang], set: row })
-      await invalidate()
+      await saveTranslation(params.id, params.lang, { ...body, model: null })
       return { ok: true }
     },
     { params: idLang, body: translationInput },

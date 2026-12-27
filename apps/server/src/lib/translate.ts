@@ -1,6 +1,11 @@
 import { generateText, stepCountIs, tool } from "ai"
 import { z } from "zod"
+import { translations } from "@driftlog/db"
+import { renderMarkdown } from "@driftlog/markdown"
 import { modelFor } from "./ai"
+import { db } from "./db"
+import { fetchLinkMeta } from "./linkcard"
+import { invalidate } from "./redis"
 
 const FENCE = /^ {0,3}(```|~~~)[^\n]*\n[\s\S]*?\n {0,3}\1[ \t]*$/gm
 const URL = /\]\(([^)\s]+)|https?:\/\/[^\s)>\]]+/g
@@ -82,4 +87,18 @@ export async function translateEntry(title: string, body: string, lang: string) 
   })
   if (!done) throw new Error(`译文没通过结构检查：${last.join("；") || "模型没有交卷"}`)
   return { ...done, model: m.id }
+}
+
+export async function saveTranslation(
+  id: number,
+  lang: string,
+  t: { title: string; body: string; model: string | null },
+) {
+  const { html } = await renderMarkdown(t.body, { resolveLinkCard: fetchLinkMeta })
+  const row = { title: t.title, body: t.body, html, model: t.model }
+  await db
+    .insert(translations)
+    .values({ entryId: id, lang, ...row })
+    .onConflictDoUpdate({ target: [translations.entryId, translations.lang], set: row })
+  await invalidate()
 }

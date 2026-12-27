@@ -1,6 +1,6 @@
 import { Elysia } from "elysia"
 import { z } from "zod"
-import { and, arrayContains, count, desc, eq, getTableColumns, gt, lt, sql } from "drizzle-orm"
+import { and, arrayContains, asc, count, desc, eq, getTableColumns, gt, lt, ne, or, sql } from "drizzle-orm"
 import { categories, entries, slugRedirects, topics, translations } from "@driftlog/db"
 import { entryInput, entryPatch, entryType, listQuery } from "@driftlog/schema"
 import { renderMarkdown } from "@driftlog/markdown"
@@ -22,6 +22,15 @@ const card = {
   category: { name: categories.name, slug: categories.slug },
   topic: { name: topics.name, slug: topics.slug },
 }
+
+const metadata = {
+  type: entries.type,
+  slug: entries.slug,
+  title: entries.title,
+  publishedAt: entries.publishedAt,
+  updatedAt: entries.updatedAt,
+}
+const newestFirst = [desc(entries.publishedAt), desc(entries.id)]
 
 const idParam = z.object({ id: z.coerce.number().int() })
 
@@ -80,19 +89,25 @@ export const publicEntries = new Elysia({ prefix: "/entries", tags: ["entries"] 
           )
         if (!row) return null
         const at = row.publishedAt ?? row.createdAt
-        const sibling = (dir: "prev" | "next") =>
-          db
+        const sibling = (dir: "prev" | "next") => {
+          const compare = dir === "prev" ? lt : gt
+          const order = dir === "prev" ? desc : asc
+          return db
             .select({ slug: entries.slug, title: entries.title })
             .from(entries)
             .where(
               and(
                 eq(entries.type, row.type),
                 eq(entries.published, true),
-                dir === "prev" ? lt(entries.publishedAt, at) : gt(entries.publishedAt, at),
+                or(
+                  compare(entries.publishedAt, at),
+                  and(eq(entries.publishedAt, at), compare(entries.id, row.id)),
+                ),
               ),
             )
-            .orderBy(dir === "prev" ? desc(entries.publishedAt) : entries.publishedAt)
+            .orderBy(order(entries.publishedAt), order(entries.id))
             .limit(1)
+        }
         const [[prev], [next], langs] = await Promise.all([
           sibling("prev"),
           sibling("next"),
@@ -123,24 +138,35 @@ export const publicEntries = new Elysia({ prefix: "/entries", tags: ["entries"] 
       query: z.object({ type: entryType.default("post"), lang: z.string().optional() }),
     },
   )
-  // 全部已发布的（sitemap / RSS）
-  .get("/feed", () =>
-    cached("feed", 600, () =>
+  // 不带 scope 时保留全量订阅源，含独立页面。
+  .get(
+    "/feed",
+    ({ query }) => {
+      const recent = query.scope === "recent"
+      return cached(recent ? "feed:recent" : "feed", 600, () => {
+        const feed = db
+          .select({
+            ...metadata,
+            id: entries.id,
+            excerpt: entries.excerpt,
+            summary: entries.summary,
+            html: entries.html,
+          })
+          .from(entries)
+          .where(and(eq(entries.published, true), recent ? ne(entries.type, "page") : undefined))
+          .orderBy(...newestFirst)
+        return recent ? feed.limit(30) : feed
+      })
+    },
+    { query: z.object({ scope: z.literal("recent").optional() }) },
+  )
+  .get("/metadata", () =>
+    cached("entries:metadata", 600, () =>
       db
-        .select({
-          id: entries.id,
-          type: entries.type,
-          slug: entries.slug,
-          title: entries.title,
-          excerpt: entries.excerpt,
-          summary: entries.summary,
-          html: entries.html,
-          publishedAt: entries.publishedAt,
-          updatedAt: entries.updatedAt,
-        })
+        .select(metadata)
         .from(entries)
         .where(eq(entries.published, true))
-        .orderBy(desc(entries.publishedAt)),
+        .orderBy(...newestFirst),
     ),
   )
   // 归档：某一类的全部已发布条目，从新到旧
@@ -170,7 +196,7 @@ export const publicEntries = new Elysia({ prefix: "/entries", tags: ["entries"] 
               query.tag ? arrayContains(entries.tags, [query.tag]) : undefined,
             ),
           )
-          .orderBy(desc(entries.publishedAt), desc(entries.id)),
+          .orderBy(...newestFirst),
       ),
     {
       query: z.object({
@@ -257,7 +283,7 @@ export const adminEntries = new Elysia({ prefix: "/admin/entries", tags: ["admin
         .insert(entries)
         .values({ ...body, ...r, publishedAt: body.published ? new Date() : null })
         .returning()
-      await afterSave(e!, true, false)
+      await afterSave(e!, true)
       return e!
     },
     { body: entryInput },
@@ -275,7 +301,7 @@ export const adminEntries = new Elysia({ prefix: "/admin/entries", tags: ["admin
         .set({ ...body, ...r, publishedAt })
         .where(eq(entries.id, params.id))
         .returning()
-      await afterSave(e!, bodyChanged, old.published)
+      await afterSave(e!, bodyChanged, old)
       return e!
     },
     { params: idParam, body: entryPatch },
@@ -303,11 +329,15 @@ export const adminEntries = new Elysia({ prefix: "/admin/entries", tags: ["admin
   // 服务端渲染预览（带链接卡片）
   .post("/preview", ({ body }) => render(body.body), { body: z.object({ body: z.string() }) })
 
-async function afterSave(e: typeof entries.$inferSelect, bodyChanged: boolean, wasPublished: boolean) {
-  await syncRefs(e.id, extractFileHashes(e.body, e.cover))
+async function afterSave(
+  e: typeof entries.$inferSelect,
+  bodyChanged: boolean,
+  old?: typeof entries.$inferSelect,
+) {
+  if (bodyChanged || e.cover !== old?.cover) await syncRefs(e.id, extractFileHashes(e.body, e.cover))
   await invalidate()
   await enqueue("entry.saved", { id: e.id, bodyChanged })
-  if (e.published && !wasPublished)
+  if (e.published && !old?.published)
     await broadcast({
       type: "entry.published",
       entryId: e.id,

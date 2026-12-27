@@ -1,6 +1,6 @@
 import { Elysia } from "elysia"
 import { z } from "zod"
-import { asc, count, desc, eq, sql } from "drizzle-orm"
+import { asc, desc, eq, sql } from "drizzle-orm"
 import {
   entries,
   links,
@@ -230,8 +230,7 @@ export const extrasRoutes = new Elysia({ tags: ["extras"] })
       // 友链（含待审核数）
       .get("/links", async () => {
         const rows = await db.select().from(links).orderBy(desc(links.createdAt))
-        const [pending] = await db.select({ n: count() }).from(links).where(eq(links.state, "pending"))
-        return { items: rows, pending: pending?.n ?? 0 }
+        return { items: rows, pending: rows.filter((link) => link.state === "pending").length }
       })
       .post("/links", async ({ body }) => done((await db.insert(links).values(body).returning())[0]!), {
         body: linkInput,

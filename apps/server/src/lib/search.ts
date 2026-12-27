@@ -1,57 +1,90 @@
-import { Meilisearch } from "meilisearch"
-import { eq } from "drizzle-orm"
+import { Meilisearch, type EnqueuedTaskPromise } from "meilisearch"
+import { and, eq, gt } from "drizzle-orm"
 import { entries } from "@driftlog/db"
-import type { EntryType } from "@driftlog/schema"
 import { env } from "../env"
 import { db } from "./db"
 
-export const meili = new Meilisearch({ host: env.MEILI_URL, apiKey: env.MEILI_KEY })
-type Doc = {
-  id: number
-  type: EntryType
-  slug: string
-  title: string
-  tags: string[]
-  excerpt: string
-  text: string
-  publishedAt: number
+const meili = new Meilisearch({ host: env.MEILI_URL, apiKey: env.MEILI_KEY })
+const index = meili.index<ReturnType<typeof toDocument>>("entries")
+const BATCH_SIZE = 200
+const searchFields = {
+  id: entries.id,
+  type: entries.type,
+  slug: entries.slug,
+  title: entries.title,
+  tags: entries.tags,
+  excerpt: entries.excerpt,
+  html: entries.html,
+  publishedAt: entries.publishedAt,
 }
-const index = meili.index<Doc>("entries")
+
+function toDocument(e: Pick<typeof entries.$inferSelect, keyof typeof searchFields>) {
+  return {
+    id: e.id,
+    type: e.type,
+    slug: e.slug,
+    title: e.title,
+    tags: e.tags,
+    excerpt: e.excerpt,
+    text: e.html
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .slice(0, 20000),
+    publishedAt: e.publishedAt?.getTime() ?? 0,
+  }
+}
+
+async function waitForSuccess(pending: EnqueuedTaskPromise) {
+  const task = await pending.waitTask({ timeout: 60_000 })
+  if (task.type === "indexCreation" && task.error?.code === "index_already_exists") return
+  if (task.status !== "succeeded")
+    throw new Error(`搜索任务 #${task.uid} 未成功：${task.error?.message ?? task.status}`)
+}
 
 export async function setupSearch() {
-  await meili
-    .createIndex("entries", { primaryKey: "id" })
-    .waitTask()
-    .catch(() => {})
-  await index.updateSettings({
-    searchableAttributes: ["title", "tags", "excerpt", "text"],
-    filterableAttributes: ["type"],
-    sortableAttributes: ["publishedAt"],
-  })
+  await waitForSuccess(meili.createIndex("entries", { primaryKey: "id" }))
+  await waitForSuccess(
+    index.updateSettings({
+      searchableAttributes: ["title", "tags", "excerpt", "text"],
+      filterableAttributes: ["type"],
+      sortableAttributes: ["publishedAt"],
+    }),
+  )
 }
 
-/** 同步一篇到搜索，未发布的删掉 */
-export async function syncSearch(id: number) {
-  const [e] = await db.select().from(entries).where(eq(entries.id, id))
-  if (!e?.published) {
-    await index.deleteDocument(id)
-    return
+/** 重建全库索引并返回成功写入的条数；传入错误处理函数时跳过失败批次。 */
+export async function rebuildSearch(
+  onBatchError?: (error: unknown, firstId: number, lastId: number) => void,
+) {
+  await setupSearch()
+  await waitForSuccess(index.deleteAllDocuments())
+  let count = 0
+  let afterId: number | undefined
+  for (;;) {
+    const rows = await db
+      .select(searchFields)
+      .from(entries)
+      .where(and(eq(entries.published, true), afterId === undefined ? undefined : gt(entries.id, afterId)))
+      .orderBy(entries.id)
+      .limit(BATCH_SIZE)
+    const last = rows.at(-1)
+    if (!last) break
+    try {
+      await waitForSuccess(index.addDocuments(rows.map(toDocument)))
+      count += rows.length
+    } catch (error) {
+      if (!onBatchError) throw error
+      onBatchError(error, rows[0]!.id, last.id)
+    }
+    if (rows.length < BATCH_SIZE) break
+    afterId = last.id
   }
-  await index.addDocuments([
-    {
-      id: e.id,
-      type: e.type,
-      slug: e.slug,
-      title: e.title,
-      tags: e.tags,
-      excerpt: e.excerpt,
-      text: e.html
-        .replace(/<[^>]+>/g, " ")
-        .replace(/\s+/g, " ")
-        .slice(0, 20000),
-      publishedAt: e.publishedAt?.getTime() ?? 0,
-    },
-  ])
+  return count
+}
+
+export async function syncSearch(id: number, entry: typeof entries.$inferSelect | undefined) {
+  if (entry?.published) await index.addDocuments([toDocument(entry)])
+  else await index.deleteDocument(id)
 }
 
 export async function search(q: string, limit = 10) {
