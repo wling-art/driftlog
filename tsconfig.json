@@ -1,17 +1,14 @@
 {
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "target": "esnext",
-    "module": "preserve",
-    "moduleResolution": "bundler",
-    "lib": ["esnext", "dom"],
-    "jsx": "react-jsx",
-    "strict": true,
-    "noEmit": true,
-    "skipLibCheck": true,
-    "verbatimModuleSyntax": true,
-    "allowImportingTsExtensions": true,
-    "noUncheckedIndexedAccess": true,
-    "types": ["bun"]
+    "types": ["bun"],
+    "allowImportingTsExtensions": true
   },
-  "include": ["apps/server/src", "packages/*/src", "packages/*/test", "apps/server/test"]
+  "include": [
+    "apps/server/src",
+    "packages/*/src",
+    "packages/*/test",
+    "apps/server/test",
+    "packages/db/drizzle.config.ts"
+  ]
 }

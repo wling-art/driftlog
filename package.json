@@ -57,7 +57,7 @@
     "format:check": "bun fmt --check .",
     "test": "bun run test:core && bun run test:web",
     "test:core": "bun test ./apps/server/test ./packages",
-    "test:web": "bun test --parallel ./apps/blog/test",
+    "test:web": "bun test --parallel ./apps/blog/test ./apps/admin/test",
     "e2e": "playwright test",
     "deploy": "bun --filter @driftlog/blog --filter @driftlog/admin deploy",
     "storybook": "bun --filter @driftlog/blog --filter @driftlog/admin storybook",

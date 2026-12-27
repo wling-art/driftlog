@@ -1,5 +1,8 @@
 {
-  "extends": "../apps/blog/tsconfig.json",
-  "compilerOptions": { "types": ["bun"], "paths": {} },
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "esnext",
+    "types": ["bun"]
+  },
   "include": [".", "../playwright.config.ts"]
 }
