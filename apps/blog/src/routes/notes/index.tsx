@@ -33,7 +33,7 @@ function Notes() {
       crumbs={current ? [{ label: "手记", to: "/notes" }, { label: current.name }] : [{ label: "手记" }]}
       folders={
         <>
-          <Link to="/notes" search={{}} className="folder" activeOptions={{ includeSearch: true }}>
+          <Link to="/notes" search={{}} className="folder" activeOptions={{ exact: true }}>
             <span>全部</span>
           </Link>
           {topics.map((t) => (

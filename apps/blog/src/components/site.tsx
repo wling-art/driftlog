@@ -19,7 +19,7 @@ import { CommentsFloat, CommentsTaskItem } from "@/features/comments/comments-do
 import { AccountDialog } from "@/components/account"
 import { StartMenu } from "@/components/start-menu"
 import { OnlineCount } from "@/components/online"
-import { ChevronLeft } from "lucide-react"
+import { ChevronLeft, Search } from "lucide-react"
 import { markDirection, takeDirection, useArrowNav } from "@/lib/keys"
 import { entryPath, formatDate, useHydrated } from "@/lib/site"
 import type { EntryCard } from "@/lib/api"
@@ -106,7 +106,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <CommentsTaskItem />
         <OnlineCount />
         <TaskbarButton onClick={() => setSearchOpen(true)} aria-keyshortcuts="Meta+K Control+K">
-          搜索 <kbd className="only-fine font-mono">⌘K</kbd>
+          <Search size={14} aria-hidden="true" /> 搜索 <kbd className="only-fine font-mono">⌘K</kbd>
         </TaskbarButton>
       </Taskbar>
     </div>
@@ -114,13 +114,14 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 /**
- * 每页的桌面区域：左边图标列（或目录）+ 窗口列。children 是主内容，aside 是右栏窗口。
+ * 每页的桌面区域：左边图标列（或目录）+ 窗口列。banner 跨两栏，children 是主内容，aside 是右栏窗口。
  * 按地址做 key，换页时重新挂载
  */
 export function SiteShell({
   folders,
   toc,
   scene,
+  banner,
   aside,
   crumbs,
   children,
@@ -129,6 +130,7 @@ export function SiteShell({
   /** 左边一列放目录而不是图标 */
   toc?: ReactNode
   scene?: "read" | "show"
+  banner?: ReactNode
   aside?: ReactNode
   /** 任务栏路径；不给就按地址推断 */
   crumbs?: Crumb[]
@@ -146,7 +148,9 @@ export function SiteShell({
     <DesktopProvider key={pathname}>
       <DesktopArea data-scene={scene} className={toc ? "has-toc" : undefined}>
         {toc ?? <Folders>{folders}</Folders>}
-        <PageWindows aside={aside}>{children}</PageWindows>
+        <PageWindows banner={banner} aside={aside}>
+          {children}
+        </PageWindows>
       </DesktopArea>
       <ClosedTasks />
     </DesktopProvider>
@@ -154,10 +158,23 @@ export function SiteShell({
 }
 
 /** 窗口列；挂载时读一次换页方向，给入场动画用 */
-function PageWindows({ aside, children }: { aside?: ReactNode; children: ReactNode }) {
+function PageWindows({
+  banner,
+  aside,
+  children,
+}: {
+  banner?: ReactNode
+  aside?: ReactNode
+  children: ReactNode
+}) {
   const [dir] = useState(takeDirection)
   return (
-    <Windows className={aside ? "has-aside" : undefined} data-enter={dir ?? undefined}>
+    <Windows
+      className={aside ? "has-aside" : undefined}
+      data-banner={banner ? "" : undefined}
+      data-enter={dir ?? undefined}
+    >
+      {banner}
       <main className="wins-main">{children}</main>
       {aside && (
         <aside className="wins-aside" aria-label="相关">
@@ -174,6 +191,7 @@ export function EntryList({ items }: { items: EntryCard[] }) {
     <ul className="entry-list">
       {items.map((e) => {
         const date = formatDate(e.publishedAt ?? e.createdAt)
+        const group = e.type === "note" ? e.topic?.name : e.category?.name
         return (
           <li key={e.id}>
             <Link to={entryPath(e.type, e.slug)} className="entry-row">
@@ -183,7 +201,8 @@ export function EntryList({ items }: { items: EntryCard[] }) {
               </span>
               <time dateTime={date}>{date}</time>
               {(e.summary || e.excerpt) && (
-                <span className="muted col-span-2 line-clamp-2 text-(length:--text-sm)">
+                <span className="entry-excerpt muted">
+                  {group && <span className="entry-group">{group}</span>}
                   {e.summary ?? e.excerpt}
                 </span>
               )}
@@ -209,7 +228,7 @@ export function Archive({ items, type }: { items: ArchiveItem[]; type: "post" | 
   const years = new Map<string, { item: ArchiveItem; date: string }[]>()
   for (const item of items) {
     const date = formatDate(item.publishedAt)
-    const year = date.slice(0, 4)
+    const year = date.slice(0, 4) || "未标注日期"
     const row = { item, date }
     const list = years.get(year)
     if (list) list.push(row)
@@ -217,9 +236,18 @@ export function Archive({ items, type }: { items: ArchiveItem[]; type: "post" | 
   }
   return (
     <div className="archive" data-timeline={type === "note" || undefined}>
+      {years.size > 1 && (
+        <nav className="archive-jump" aria-label="跳到年份">
+          {[...years.keys()].map((year) => (
+            <a key={year} href={`#y-${year}`}>
+              {year}
+            </a>
+          ))}
+        </nav>
+      )}
       {[...years].map(([year, list]) => (
         <section key={year} aria-labelledby={`y-${year}`}>
-          <h3 id={`y-${year}`} className="archive-year">
+          <h3 id={`y-${year}`} tabIndex={years.size > 1 ? -1 : undefined} className="archive-year">
             {year}
             <span className="muted"> · {list.length} 篇</span>
           </h3>

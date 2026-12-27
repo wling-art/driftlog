@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { toast } from "sonner"
 import { Heart } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
@@ -26,11 +27,16 @@ export function LikeButton({
     // 只在挂载时查一次（文章页用 key 区分对象）
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  const [pending, setPending] = useState(false)
   const onClick = async () => {
+    if (pending || state.liked) return
+    setPending(true)
     try {
       setState({ n: (await like()).likes, liked: true })
     } catch {
-      setState((s) => ({ ...s, liked: true }))
+      toast.error("没能点赞，请稍后再试")
+    } finally {
+      setPending(false)
     }
   }
   // 点过不禁用，再点不发请求
@@ -39,7 +45,8 @@ export function LikeButton({
       className={className}
       aria-pressed={state.liked}
       data-on={state.liked || undefined}
-      onClick={() => !state.liked && void onClick()}
+      aria-busy={pending}
+      onClick={() => void onClick()}
     >
       <Heart aria-hidden="true" fill={state.liked ? "currentColor" : "none"} />
       {state.liked ? "已喜欢" : "喜欢"}

@@ -860,6 +860,14 @@ body {
   .start-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+  .start-list,
+  .start-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .start-recent-item {
+    min-height: var(--hit-min);
+    align-items: center;
+  }
   .start-side {
     padding-left: 0;
     padding-top: var(--space-2);
@@ -1142,4 +1150,130 @@ a.win-btn:hover {
 }
 :where(.start-menu, .toc-pop, .toc-panel) :where(p) {
   margin: 0;
+}
+
+/* 快捷方式和筛选沿用同一组链接；小屏改为窗口上方的工具条。 */
+.folder:has(> svg)::before {
+  content: none;
+}
+.folder > svg {
+  align-self: center;
+  width: 32px;
+  height: 32px;
+  stroke-width: 1.25;
+}
+.folder[aria-current="page"] {
+  background: var(--text);
+  color: var(--bg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.win-bar {
+  box-shadow: inset 0 1px var(--surface);
+}
+.win-bar > .name::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 16px;
+  height: 15px;
+  margin-right: var(--space-2);
+  background: currentColor;
+  mask: var(--icon-doc) center / contain no-repeat;
+}
+.win-ctl {
+  flex: none;
+}
+.start-menu {
+  max-height: min(calc(100dvh - 64px), var(--radix-popover-content-available-height, 100dvh));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 760px) {
+  .desktop-area {
+    grid-auto-rows: max-content;
+  }
+  .folders:not(:empty) {
+    display: flex;
+    position: static;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin: 0;
+    max-height: none;
+    overflow: visible;
+  }
+  .folders:has(.folder > svg) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: auto;
+  }
+  .folder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    height: auto;
+    min-height: max(36px, var(--hit-min));
+    border: var(--line) solid var(--border-frame);
+    border-radius: var(--radius-control);
+    padding: var(--space-1) var(--space-2);
+  }
+  .folder > span {
+    min-width: 0;
+    align-self: center;
+    display: block;
+  }
+  .folder:not(:has(svg))::before {
+    flex: none;
+    width: 16px;
+    height: 14px;
+  }
+  .folder > svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 1.5;
+    flex: none;
+  }
+  .folder:not(:hover, [aria-current="page"]) {
+    border-color: var(--border);
+    background: var(--window-bar);
+    box-shadow: inset 0 1px var(--surface);
+  }
+  .folder:focus-visible {
+    outline-offset: 0;
+  }
+  .taskbar:has(.tb-restore) .pathbar {
+    flex: none;
+  }
+  .taskbar:has(.tb-restore) .pathbar-last {
+    display: none;
+  }
+  .tb-closed:not(:empty) {
+    min-width: 0;
+    display: flex;
+    overflow-x: auto;
+    gap: var(--space-1);
+    scrollbar-width: thin;
+  }
+  .taskbar .tb-restore {
+    max-width: 7em;
+    flex-shrink: 1;
+    min-width: var(--hit-min);
+  }
+  .tb-closed .tb-restore:focus-visible {
+    outline-offset: -2px;
+  }
+  .taskbar {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+@media (max-width: 360px) {
+  .folder {
+    padding-inline: var(--space-1);
+    gap: var(--space-1);
+  }
+  .folder > svg {
+    width: 16px;
+    height: 16px;
+  }
 }

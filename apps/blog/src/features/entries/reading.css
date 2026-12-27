@@ -1,0 +1,16 @@
+@media (max-width: 760px) {
+  #article {
+    --win-pad-x: var(--space-4);
+    --win-pad-y: var(--space-5);
+  }
+  #article > .win-bar {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  /* 整页已有 16px 的滚动留白，正文锚点再让出标题栏的高度。 */
+  #article > .win-body :is([id], [name], :focus) {
+    scroll-margin-top: max(30px, var(--hit-min) + var(--line));
+  }
+}

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import { Mail } from "lucide-react"
+import { ChevronRight, Mail, MessageCircleMore } from "lucide-react"
 import { BrandIcon } from "@/components/brand-icons"
 import { unwrap } from "@driftlog/client"
 import { Window } from "@/components/boring"
@@ -23,24 +23,34 @@ const socials: Record<string, { label: string; icon: ReactNode; href: (v: string
 
 type Say = { text: string; author: string | null; source: string | null } | null
 
-/** 首页头部：问候、站名、标签、社交账号、头像、一言 */
+/** 首页头部：头像、问候、站名、介绍、社交账号和一言 */
 export function Hero({ info, say }: { info: SiteSettings; say: Say }) {
   const greeting = `你好，我是 ${info.owner.name}`
-  // 介绍按「｜」拆成标签，去掉和名字相同的一段
-  const tags = info.owner.introduce
+  const intro = info.owner.introduce
     .split(/[｜|]/)
     .map((t) => t.trim())
     .filter((t) => t && t !== info.owner.name)
+    .join(" · ")
 
   return (
     <Window id="hello" name="about.me" className="hero-win win-fixed">
       <div className="hero">
+        {info.owner.avatar && (
+          <Link
+            className="hero-avatar"
+            to="/$slug"
+            params={{ slug: "about" }}
+            aria-label={`关于 ${info.owner.name}`}
+          >
+            <img src={info.owner.avatar} alt={`${info.owner.name} 的头像`} width={120} height={120} />
+          </Link>
+        )}
         <div className="hero-text">
           {/* 逐字动画；读屏读 aria-label 整句 */}
           <h1 className="hero-title" aria-label={greeting}>
             {graphemes(greeting).map((ch, i) => (
               <span key={i} aria-hidden="true" style={{ "--i": i }}>
-                {ch === " " ? " " : ch}
+                {ch}
               </span>
             ))}
           </h1>
@@ -48,56 +58,47 @@ export function Hero({ info, say }: { info: SiteSettings; say: Say }) {
             {info.title}
             {info.description && <span className="muted"> · {info.description}</span>}
           </p>
-          {tags.length > 0 && (
-            <ul className="hero-tags" aria-label="关于我">
-              {tags.map((t) => (
-                <li key={t}>{t}</li>
-              ))}
-            </ul>
-          )}
-          <ul className="hero-links" aria-label="在别处找到我">
-            {Object.entries(info.owner.socials).map(([k, v]) => {
-              const s = socials[k]
-              if (!v || !s || !Object.hasOwn(socials, k)) return null
-              return (
-                <li key={k}>
-                  <a
-                    href={s.href(v)}
-                    target={k === "email" ? undefined : "_blank"}
-                    rel="noopener me"
-                    className="icon-link"
-                    aria-label={s.label}
-                    title={k === "email" ? v : s.label}
-                  >
-                    {s.icon}
-                  </a>
-                </li>
-              )
-            })}
-            <li>
-              <LikeButton
-                likes={info.likes}
-                like={() => unwrap(api.site.like.post())}
-                liked={() => unwrap(api.site.like.get())}
-                className="hero-like"
-              />
-            </li>
-          </ul>
         </div>
-        {info.owner.avatar && (
-          <div className="hero-avatar">
-            <img src={info.owner.avatar} alt={`${info.owner.name} 的头像`} width={176} height={176} />
-          </div>
-        )}
+        {intro && <p className="hero-intro">{intro}</p>}
+        <ul className="hero-links" aria-label="在别处找到我">
+          {Object.entries(info.owner.socials).map(([k, v]) => {
+            const s = socials[k]
+            if (!v || !s || !Object.hasOwn(socials, k)) return null
+            return (
+              <li key={k}>
+                <a
+                  href={s.href(v)}
+                  target={k === "email" ? undefined : "_blank"}
+                  rel="noopener me"
+                  className="icon-link"
+                  aria-label={s.label}
+                  title={k === "email" ? v : s.label}
+                >
+                  {s.icon}
+                </a>
+              </li>
+            )
+          })}
+          <li>
+            <LikeButton
+              likes={info.likes}
+              like={() => unwrap(api.site.like.post())}
+              liked={() => unwrap(api.site.like.get())}
+              className="hero-like"
+            />
+          </li>
+        </ul>
       </div>
       {say && (
-        <figure className="hero-say" title={say.text}>
-          <blockquote>{say.text.replace(/\s*\n\s*/g, " / ")}</blockquote>
-          <figcaption>
-            {say.author && <>—— {say.author} · </>}
-            <Link to="/says">更多一言</Link>
-          </figcaption>
-        </figure>
+        <Link className="hero-say" to="/says" title={say.text}>
+          <MessageCircleMore size={16} aria-hidden="true" />
+          <span className="say-line">{say.text.replace(/\s*\n\s*/g, " / ")}</span>
+          {say.author && <span className="say-by">—— {say.author}</span>}
+          <span className="say-more">
+            更多一言
+            <ChevronRight size={14} aria-hidden="true" />
+          </span>
+        </Link>
       )}
     </Window>
   )

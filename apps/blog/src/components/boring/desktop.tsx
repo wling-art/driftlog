@@ -54,7 +54,11 @@ export function DesktopProvider({ children }: { children: React.ReactNode }) {
       n.delete(id)
       return n
     })
-    requestAnimationFrame(() => bringFront(wins.current.get(id)?.el ?? null))
+    requestAnimationFrame(() => {
+      const win = wins.current.get(id)
+      bringFront(win?.el ?? null)
+      win?.close?.focus()
+    })
   }, [])
 
   const close = React.useCallback(
@@ -65,10 +69,7 @@ export function DesktopProvider({ children }: { children: React.ReactNode }) {
         duration: 5000,
         action: {
           label: "撤销",
-          onClick: () => {
-            open(id)
-            requestAnimationFrame(() => wins.current.get(id)?.close?.focus())
-          },
+          onClick: () => open(id),
         },
         onAutoClose: () => {
           // 提示关闭时焦点若在提示里，移到对应文件夹或下一个窗口的 ×

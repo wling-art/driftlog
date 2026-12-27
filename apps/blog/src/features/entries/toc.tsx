@@ -12,21 +12,33 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 /** 滚动容器：宽屏是文章窗口内容区，窄屏是整页 */
 function scrollerOf(): HTMLElement {
   const body = document.querySelector<HTMLElement>("#article .win-body")
-  if (body && body.scrollHeight > body.clientHeight) return body
+  if (body && getComputedStyle(body).overflowY === "auto") return body
   const root = document.scrollingElement
   return root instanceof HTMLElement ? root : document.documentElement
 }
 
 let gliding: (() => void) | null = null
-/** 平滑滚到 el，结束或被打断时调用 done；新的滚动会先停掉上一次 */
-function glideTo(el: HTMLElement, done: () => void) {
+/** 只有滚动完成才更新锚点并将键盘焦点交给标题。 */
+function glideTo(el: HTMLElement) {
   gliding?.()
+  if (el.closest("[inert]")) return
   const box = scrollerOf()
   const page = box === document.scrollingElement
+  const gap = page
+    ? parseFloat(getComputedStyle(box).scrollPaddingTop) + parseFloat(getComputedStyle(el).scrollMarginTop)
+    : 16
+  const done = () => {
+    history.replaceState(history.state, "", `#${el.id}`)
+    if (!el.hasAttribute("tabindex")) {
+      el.tabIndex = -1
+      el.addEventListener("blur", () => el.removeAttribute("tabindex"), { once: true })
+    }
+    el.focus({ preventScroll: true })
+  }
   // 每帧重新计算目标位置
   const target = () => {
     const top = page ? 0 : box.getBoundingClientRect().top
-    const to = box.scrollTop + el.getBoundingClientRect().top - top - 16
+    const to = box.scrollTop + el.getBoundingClientRect().top - top - gap
     return Math.max(0, Math.min(to, box.scrollHeight - box.clientHeight))
   }
   const from = box.scrollTop
@@ -43,25 +55,26 @@ function glideTo(el: HTMLElement, done: () => void) {
   // 滚动期间关闭滚动锚定
   const anchor = box.style.overflowAnchor
   box.style.overflowAnchor = "none"
+  const controller = new AbortController()
   const stop = () => {
     cancelAnimationFrame(frame)
-    removeEventListener("wheel", stop)
-    removeEventListener("touchstart", stop)
-    removeEventListener("keydown", stop)
+    controller.abort()
     box.style.overflowAnchor = anchor
     gliding = null
-    done()
   }
   const step = (now: number) => {
+    if (!el.isConnected || el.closest("[inert]")) return stop()
     const t = Math.min(1, (now - start) / duration)
     box.scrollTop = from + (target() - from) * ease(t)
     if (t < 1) frame = requestAnimationFrame(step)
-    else stop()
+    else {
+      stop()
+      done()
+    }
   }
-  // 滚轮、触摸、按键时停止
-  addEventListener("wheel", stop, { passive: true, once: true })
-  addEventListener("touchstart", stop, { passive: true, once: true })
-  addEventListener("keydown", stop, { once: true })
+  for (const type of ["wheel", "touchstart", "pointerdown", "keydown", "popstate", "hashchange"]) {
+    addEventListener(type, stop, { capture: true, passive: true, signal: controller.signal })
+  }
   gliding = stop
   frame = requestAnimationFrame(step)
 }
@@ -75,21 +88,23 @@ function useViewportBand(items: TocItem[], wrap: React.RefObject<HTMLDivElement 
     const track = wrap.current
     const first = items[0]
     if (!track || !first) return
-    const box = scrollerOf()
-    const page = box === document.scrollingElement
-    const target: HTMLElement | Window = page ? window : box
+    const bar = document.querySelector("#article > .win-bar")
+    const prose = document.querySelector("#article .prose")
+    let box: HTMLElement
+    let target: HTMLElement | Window | undefined
     let frame = 0
     let last: string | null = null
     const measure = () => {
       frame = 0
-      const boxTop = page ? 0 : box.getBoundingClientRect().top
-      const viewH = page ? innerHeight : box.clientHeight
+      if (!target) return
+      const page = box === document.scrollingElement
+      const boxTop = page ? (bar?.getBoundingClientRect().bottom ?? 0) : box.getBoundingClientRect().top
+      const viewH = page ? innerHeight - boxTop : box.clientHeight
       const toContent = (el: Element) => el.getBoundingClientRect().top - boxTop + box.scrollTop
       const heads = items.map((it) => {
         const el = document.getElementById(it.id)
         return el ? toContent(el) : NaN
       })
-      const prose = document.querySelector("#article .prose")
       const end = prose ? prose.getBoundingClientRect().bottom - boxTop + box.scrollTop : box.scrollHeight
       const lis = [...track.querySelectorAll<HTMLElement>(".toc-list > li")]
       const tops = lis.map((li) => li.offsetTop)
@@ -139,16 +154,24 @@ function useViewportBand(items: TocItem[], wrap: React.RefObject<HTMLDivElement 
       }
     }
     const onScroll = () => (frame ||= requestAnimationFrame(measure))
-    measure()
-    target.addEventListener("scroll", onScroll, { passive: true })
-    addEventListener("resize", onScroll)
-    // 正文尺寸变化时重新计算
-    const ro = new ResizeObserver(onScroll)
-    const prose = document.querySelector("#article .prose")
+    const onLayout = () => {
+      box = scrollerOf()
+      const next = track.offsetWidth ? (box === document.scrollingElement ? window : box) : undefined
+      if (target !== next) {
+        target?.removeEventListener("scroll", onScroll)
+        target = next
+        target?.addEventListener("scroll", onScroll, { passive: true })
+      }
+      if (target) onScroll()
+    }
+    onLayout()
+    addEventListener("resize", onLayout)
+    const ro = new ResizeObserver(onLayout)
+    ro.observe(track)
     if (prose) ro.observe(prose)
     return () => {
-      target.removeEventListener("scroll", onScroll)
-      removeEventListener("resize", onScroll)
+      target?.removeEventListener("scroll", onScroll)
+      removeEventListener("resize", onLayout)
       ro.disconnect()
       cancelAnimationFrame(frame)
     }
@@ -175,8 +198,7 @@ function TocList({ items, onPick }: { items: TocItem[]; onPick?: () => void }) {
                 const el = document.getElementById(it.id)
                 if (!el) return
                 onPick?.()
-                // 滚动结束后再写入 #锚点
-                glideTo(el, () => history.replaceState(history.state, "", `#${it.id}`))
+                glideTo(el)
               }}
             >
               {it.text}
@@ -201,15 +223,33 @@ export function TocPanel({ items }: { items: TocItem[] }) {
 /** 标题栏上的目录按钮（窄屏显示） */
 export function TocButton({ items }: { items: TocItem[] }) {
   const [open, setOpen] = useState(false)
+  const picked = useRef(false)
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger className="win-btn toc-button" aria-label="文章目录" title="目录">
         <List aria-hidden="true" />
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content side="bottom" align="end" sideOffset={6} collisionPadding={8} className="toc-pop">
+        <Popover.Content
+          side="bottom"
+          align="end"
+          sideOffset={6}
+          collisionPadding={8}
+          className="toc-pop"
+          onCloseAutoFocus={(event) => {
+            if (!picked.current) return
+            event.preventDefault()
+            picked.current = false
+          }}
+        >
           <p className="toc-heading">目录</p>
-          <TocList items={items} onPick={() => setOpen(false)} />
+          <TocList
+            items={items}
+            onPick={() => {
+              picked.current = true
+              setOpen(false)
+            }}
+          />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

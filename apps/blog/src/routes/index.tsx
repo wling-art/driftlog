@@ -1,11 +1,23 @@
+import { useState } from "react"
 import { Link, createFileRoute } from "@tanstack/react-router"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { Window } from "@/components/boring"
 import { Hero } from "@/components/hero"
-import { Button } from "@/components/ui/button"
+import {
+  BookOpen,
+  ChevronRight,
+  FolderCode,
+  List,
+  MessagesSquare,
+  NotebookPen,
+  Radio,
+  Rss,
+  UserRound,
+  UsersRound,
+} from "lucide-react"
 import { Empty, EntryList, SiteShell } from "@/components/site"
-import { entriesQuery, saysQuery, useSite } from "@/lib/api"
-import { site, siteOf } from "@/lib/site"
+import { entriesQuery, saysQuery, useSite, type EntryCard } from "@/lib/api"
+import { site, siteOf, typeLabel } from "@/lib/site"
 
 export const Route = createFileRoute("/")({
   loader: async ({ context }) => {
@@ -47,63 +59,83 @@ function Home() {
 
   return (
     <SiteShell
-      aside={
-        <Window id="latest-notes" name="notes/" title="最近的手记" rule="// 不成文的碎碎念">
-          {notes.items.length ? (
-            <EntryList items={notes.items.slice(0, 5)} />
-          ) : (
-            <Empty>今天也没什么想说的。</Empty>
-          )}
-          {notes.total > 5 && (
-            <Button asChild className="mt-(--space-4)">
-              <Link to="/notes">看全部手记</Link>
-            </Button>
-          )}
-        </Window>
-      }
+      banner={<Hero info={info} say={say} />}
+      aside={<Recent type="note" {...notes} />}
       folders={
         <>
           <Link to="/posts" className="folder">
+            <BookOpen aria-hidden="true" />
             <span>文章</span>
           </Link>
           <Link to="/notes" className="folder">
+            <NotebookPen aria-hidden="true" />
             <span>手记</span>
           </Link>
           <Link to="/thinking" className="folder">
+            <Radio aria-hidden="true" />
             <span>动态</span>
           </Link>
           <Link to="/projects" className="folder">
+            <FolderCode aria-hidden="true" />
             <span>项目</span>
           </Link>
           <Link to="/friends" className="folder">
+            <UsersRound aria-hidden="true" />
             <span>友链</span>
           </Link>
-          <Link to="/$slug" params={{ slug: "about" }} className="folder" data-icon="doc">
+          <Link to="/$slug" params={{ slug: "about" }} className="folder">
+            <UserRound aria-hidden="true" />
             <span>关于</span>
           </Link>
-          <Link to="/$slug" params={{ slug: "message" }} className="folder" data-icon="doc">
+          <Link to="/$slug" params={{ slug: "message" }} className="folder">
+            <MessagesSquare aria-hidden="true" />
             <span>留言板</span>
           </Link>
-          <a href="/feed.xml" className="folder" data-icon="doc" title="RSS 订阅地址">
+          <a href="/feed.xml" className="folder" title="RSS 订阅地址">
+            <Rss aria-hidden="true" />
             <span>订阅</span>
           </a>
         </>
       }
     >
-      <Hero info={info} say={say} />
-
-      <Window id="latest-posts" name="posts/" title="最近的文章" rule={`// 共 ${posts.total} 篇`}>
-        {posts.items.length ? (
-          <EntryList items={posts.items.slice(0, 6)} />
-        ) : (
-          <Empty>这里还很无聊，一篇都没有。</Empty>
-        )}
-        {posts.total > 6 && (
-          <Button asChild className="mt-(--space-4)">
-            <Link to="/posts">看全部文章</Link>
-          </Button>
-        )}
-      </Window>
+      <Recent type="post" {...posts} />
     </SiteShell>
+  )
+}
+
+function Recent({ type, items, total }: { type: "post" | "note"; items: EntryCard[]; total: number }) {
+  const [compact, setCompact] = useState(false)
+  const post = type === "post"
+  const label = typeLabel[type]
+  const to = post ? "/posts" : "/notes"
+  return (
+    <Window
+      id={post ? "latest-posts" : "latest-notes"}
+      className="recent-win"
+      data-compact={compact || undefined}
+      name={to.slice(1) + "/"}
+      title={`最近的${label}`}
+      controls={
+        <>
+          {items.length > 0 && (
+            <button
+              type="button"
+              className="win-btn list-toggle"
+              aria-pressed={compact}
+              aria-label={`${label}只看标题`}
+              title={compact ? "显示摘要" : "只看标题"}
+              onClick={() => setCompact(!compact)}
+            >
+              <List aria-hidden="true" />
+            </button>
+          )}
+          <Link to={to} className="see-all">
+            全部{label} ({total})<ChevronRight aria-hidden="true" />
+          </Link>
+        </>
+      }
+    >
+      {items.length ? <EntryList items={items.slice(0, post ? 6 : 5)} /> : <Empty>还没有{label}。</Empty>}
+    </Window>
   )
 }

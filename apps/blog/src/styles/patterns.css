@@ -54,7 +54,31 @@
   display: grid;
   gap: var(--space-6);
 }
+.archive-jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.archive-jump a {
+  display: inline-grid;
+  place-items: center;
+  min-height: max(32px, var(--hit-min));
+  padding: var(--space-1) var(--space-3);
+  border: var(--line) solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-1);
+  font: 400 var(--px-1)/16px var(--font-pixel);
+  text-decoration: none;
+}
+.archive-jump a:hover {
+  color: var(--bg);
+  background: var(--text);
+}
 .archive-year {
+  scroll-margin-top: var(--space-4);
   font: 400 24px/1.3 var(--font-pixel);
   margin-bottom: var(--space-2);
 }
@@ -144,6 +168,28 @@
 .archive[data-timeline] .archive-row:hover::before {
   border-color: var(--bg);
   background: var(--bg);
+}
+
+@container (max-width: 480px) {
+  .archive {
+    gap: var(--space-5);
+  }
+  .archive:not([data-timeline]) .archive-row {
+    grid-template-columns: 5ch minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .archive-row .t {
+    font-size: var(--text-md);
+    overflow-wrap: anywhere;
+  }
+  .archive-row {
+    min-height: var(--hit-min);
+  }
+  .lang-switch a {
+    min-width: 0;
+    padding-inline: var(--space-3);
+    font: 400 var(--px-1)/16px var(--font-pixel);
+  }
 }
 
 /* 分类 / 专栏简介：卡片底色、细线框，左边 28px 文件夹图标 */

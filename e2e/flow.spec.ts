@@ -146,6 +146,20 @@ test("博客：回复时按 Esc 只取消回复，保留内容；再按 Esc 收�
   await expect(task).toBeFocused()
 })
 
+test("博客：窄屏直接进归档，恢复窗口后能接着用键盘", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 680 })
+  await page.goto(BLOG)
+  await expect(page.locator("time.clock")).toBeAttached()
+  const close = page.getByRole("button", { name: "关闭「最近的文章」" })
+  await close.click()
+  await page.getByRole("button", { name: "恢复窗口「最近的文章」" }).click()
+  await expect(close).toBeFocused()
+  await page.getByRole("navigation", { name: "本页目录" }).getByRole("link", { name: "文章" }).click()
+  await expect(page.locator("#posts")).toBeVisible()
+  await expect(page.locator(".folder[aria-current=page]")).toHaveText("全部")
+  await expect(page.getByRole("button", { name: "开始菜单" })).toBeInViewport()
+})
+
 test("博客：⌘K 搜索", async ({ page }) => {
   await page.goto(BLOG)
   await expect(page.locator("time.clock")).toBeVisible()

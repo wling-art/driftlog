@@ -15,6 +15,7 @@ import { api, commentsQuery, useSite, type Entry } from "@/lib/api"
 import { markDirection, useArrowNav } from "@/lib/keys"
 import { useUI, type Crumb } from "@/lib/store"
 import { entryPath, formatDate, readingMinutes, site, typeLabel } from "@/lib/site"
+import "./reading.css"
 
 /** 上一级：文章、手记回列表，页面回首页 */
 const upOf = {

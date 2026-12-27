@@ -40,7 +40,7 @@ function Posts() {
       }
       folders={
         <>
-          <Link to="/posts" search={{}} className="folder" activeOptions={{ includeSearch: true }}>
+          <Link to="/posts" search={{}} className="folder" activeOptions={{ exact: true }}>
             <span>全部</span>
           </Link>
           {categories.map((c) => (
