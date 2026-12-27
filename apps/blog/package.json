@@ -23,11 +23,11 @@
     "@tanstack/react-start": "^1.168.58",
     "@vitejs/plugin-react": "catalog:",
     "@vp-tw/cjk-web-fonts-fusion-pixel-font": "^0.0.1",
-    "better-auth": "^1.7.6",
+    "better-auth": "catalog:",
     "class-variance-authority": "catalog:",
     "cmdk": "^1.1.1",
-    "cn": "^0.4.0",
-    "katex": "^0.18.9",
+    "cn": "catalog:",
+    "katex": "catalog:",
     "lucide-react": "catalog:",
     "mermaid": "^12.0.0",
     "motion": "^13.4.4",
@@ -41,15 +41,15 @@
     "tw-animate-css": "catalog:",
     "vite": "catalog:",
     "zod": "catalog:",
-    "zustand": "^5.0.15"
+    "zustand": "catalog:"
   },
   "devDependencies": {
-    "@storybook/react-vite": "^10.6.10",
+    "@storybook/react-vite": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "msw": "^3.0.8",
-    "msw-storybook-addon": "^3.0.3",
-    "storybook": "^10.6.10",
-    "wrangler": "^4.152.0"
+    "msw": "catalog:",
+    "msw-storybook-addon": "catalog:",
+    "storybook": "catalog:",
+    "wrangler": "catalog:"
   }
 }

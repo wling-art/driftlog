@@ -32,11 +32,11 @@
     "@tanstack/react-table": "^9",
     "@tanstack/router-plugin": "^1.168.40",
     "@vitejs/plugin-react": "catalog:",
-    "better-auth": "^1.7.6",
+    "better-auth": "catalog:",
     "class-variance-authority": "catalog:",
-    "cn": "^0.4.0",
+    "cn": "catalog:",
     "codemirror": "^6.0.2",
-    "katex": "^0.18.9",
+    "katex": "catalog:",
     "lucide-react": "catalog:",
     "radix-ui": "catalog:",
     "react": "catalog:",
@@ -47,15 +47,15 @@
     "tw-animate-css": "catalog:",
     "vite": "catalog:",
     "zod": "catalog:",
-    "zustand": "^5.0.15"
+    "zustand": "catalog:"
   },
   "devDependencies": {
-    "@storybook/react-vite": "^10.6.10",
+    "@storybook/react-vite": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "msw": "^3.0.8",
-    "msw-storybook-addon": "^3.0.3",
-    "storybook": "^10.6.10",
-    "wrangler": "^4.152.0"
+    "msw": "catalog:",
+    "msw-storybook-addon": "catalog:",
+    "storybook": "catalog:",
+    "wrangler": "catalog:"
   }
 }
