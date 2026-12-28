@@ -23,6 +23,8 @@ export function Article({ html }: { html: string }) {
   }, [html])
 
   useEffect(() => {
+    // 在构建时排除图表库，避免把浏览器专用代码打进 Worker。
+    if (import.meta.env.SSR) return
     const nodes = ref.current?.querySelectorAll<HTMLElement>("pre.mermaid")
     if (!nodes?.length) return
     let cancelled = false
@@ -47,6 +49,7 @@ export function Article({ html }: { html: string }) {
   }, [html, theme])
 
   useEffect(() => {
+    if (import.meta.env.SSR) return
     const el = ref.current
     if (!el) return
     // Excalidraw 块：pre.excalidraw，或内容是 Excalidraw JSON 的 Shiki 代码块；已画的 figure 换主题时重画

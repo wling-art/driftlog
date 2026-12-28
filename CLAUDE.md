@@ -59,7 +59,7 @@
 - **窗口**：右下角拖动调大小，用 `margin-bottom` 补偿高度差。窗口均可关闭，宽屏通过 `data-closed` 和 `visibility: hidden` 保留位置，不能换成 `hidden` 属性。缩放、关闭都不能挤动其他窗口。`ClosedTasks` 把恢复按钮传送到 `#tb-closed`，换页时重置。
 - **阅读与导航**：文章页左栏是目录，分类页文件夹代表分类。阅读场景 `--measure: 40em`（约 40 个汉字，WCAG 1.4.8），窗口贴合正文；不要给小字号子元素重复设置 `max-width: var(--measure)`，`em` 会随自身字号缩小。图标占固定 76 × 82 px 单元格，像素字标签用 16 px 整数行高。评论默认最小化到任务栏，点击打开浮窗（`comments-dock.tsx`）；翻篇用标题栏「‹ ›」，归档按年分组，不分页。
 - **图表**：`features/entries/article.tsx` 仅在页面含图时在浏览器动态加载 Mermaid 或 Excalidraw。除 `excalidraw` 围栏的剪贴板 JSON 外，还要按内容识别旧 HTML 和译文里的 Shiki 代码块。
-- **Workers 构建**：仅生产构建使用 Nitro `cloudflare_module` 预设。服务端包把 Mermaid 和 Excalidraw 映射到空模块，否则 Worker 超过 3 MB。Nitro 合并 `wrangler.json` 时只接受纯 JSON，不能有注释或尾逗号。OG 图用可在 workerd 和 Bun 运行的 `@cf-wasm/og`，字体通过 `globalThis.__env__` 的 `ASSETS` 绑定读取，Worker 无法请求自身域名。自定义域名不能覆盖已有 DNS 记录。
+- **Workers 构建**：仅生产构建使用 Nitro `cloudflare_module` 预设。用 `import.meta.env.SSR` 从服务端构建中排除 Mermaid 和 Excalidraw，避免 Worker 超过 3 MB；不要用 Nitro 全局别名替换图表库，否则浏览器也会拿到空模块。Nitro 合并 `wrangler.json` 时只接受纯 JSON，不能有注释或尾逗号。OG 图用可在 workerd 和 Bun 运行的 `@cf-wasm/og`，字体通过 `globalThis.__env__` 的 `ASSETS` 绑定读取，Worker 无法请求自身域名。自定义域名不能覆盖已有 DNS 记录。
 
 ### 管理后台
 
