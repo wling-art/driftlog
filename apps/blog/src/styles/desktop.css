@@ -737,6 +737,37 @@ body {
   }
 }
 
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .folder::before,
+  .folder > svg,
+  :is(.win-back, a.win-btn, .see-all) svg {
+    transition: translate var(--duration) var(--ease-enter);
+  }
+  .folder:is(:hover, :focus-visible):not(:active)::before,
+  .folder:is(:hover, :focus-visible):not(:active) > svg {
+    translate: 0 -2px;
+  }
+  :is(.win-back, .win-btn[rel="prev"]):is(:hover, :focus-visible) svg {
+    translate: -2px;
+  }
+  :is(.see-all, .win-btn[rel="next"]):is(:hover, :focus-visible) svg {
+    translate: 2px;
+  }
+}
+
+.win-body :is(h2, h3, h4)[id]:focus {
+  text-decoration: underline dotted transparent 2px;
+  text-underline-offset: 0.25em;
+  animation: bookmark var(--duration-pop) var(--ease-enter);
+}
+@keyframes bookmark {
+  35%,
+  60% {
+    text-decoration-color: var(--accent);
+    text-underline-offset: 0.12em;
+  }
+}
+
 .start-menu {
   z-index: 50;
   width: min(460px, calc(100vw - 16px));
@@ -748,19 +779,30 @@ body {
   transform-origin: bottom left;
   animation: start-in var(--duration-enter) var(--ease-enter);
 }
-.start-menu[data-state="closed"] {
-  animation: start-out var(--duration-exit, 120ms) var(--ease-exit) forwards;
+.start-menu[data-state="closed"],
+.toc-pop[data-state="closed"] {
+  pointer-events: none;
+  animation: start-out var(--duration-exit) var(--ease-exit) forwards;
+}
+:is(.toc-pop, .start-menu)[data-side="bottom"] {
+  --menu-from: -8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .start-recent-title,
+  .toc-panel .toc-list {
+    animation: ink-in var(--duration-enter) var(--ease-move);
+  }
 }
 @keyframes start-in {
   from {
     opacity: 0;
-    translate: 0 8px;
+    translate: 0 var(--menu-from, 8px);
   }
 }
 @keyframes start-out {
   to {
     opacity: 0;
-    translate: 0 6px;
+    translate: 0 var(--menu-from, 8px);
   }
 }
 .start-grid {
@@ -859,8 +901,7 @@ body {
   background: var(--text);
   color: var(--bg);
 }
-.start-item:hover .start-item-n,
-.start-item[aria-current="page"] .start-item-n {
+.start-item:is(:hover, :focus-visible, [aria-current="page"]) .start-item-n {
   color: inherit;
 }
 .start-recent {
@@ -893,7 +934,7 @@ body {
   background: var(--text);
   color: var(--bg);
 }
-.start-recent-item:hover time {
+.start-recent-item:is(:hover, :focus-visible) time {
   color: inherit;
 }
 @media (max-width: 480px) {
@@ -1080,9 +1121,6 @@ a.pathbar-seg:hover {
     translate calc(90ms * var(--motion-ok)) linear,
     height calc(90ms * var(--motion-ok)) linear;
 }
-.toc-list > li[data-seen] > a {
-  color: var(--text);
-}
 .toc-list {
   display: grid;
   gap: 1px;
@@ -1100,13 +1138,13 @@ a.pathbar-seg:hover {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
-  transition: color var(--duration) var(--ease-enter);
 }
+.toc-list > [data-seen] > a,
 .toc-list a[aria-current="location"] {
   color: var(--text);
 }
 /* 悬停反白（写在当前项之后） */
-.toc-list a:hover {
+.toc-list a:is(:hover, :focus-visible) {
   background: var(--text);
   color: var(--bg);
 }

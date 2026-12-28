@@ -43,7 +43,17 @@
 .lang-switch a {
   text-decoration: none;
 }
-.icon-link:hover {
+@media (hover: hover) {
+  .friend-avatar,
+  .icon-link svg {
+    transition: translate var(--duration) var(--ease-enter);
+  }
+  .friend:is(:hover, :focus-visible) .friend-avatar,
+  .icon-link:is(:hover, :focus-visible) svg {
+    translate: 0 calc(-2px * var(--motion-ok));
+  }
+}
+.icon-link:is(:hover, :focus-visible) {
   border-color: var(--text);
   background: var(--text);
   color: var(--bg);

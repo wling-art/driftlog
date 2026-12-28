@@ -251,7 +251,7 @@ function Composer({
       }}
     >
       <div className="c-composer-head">
-        <Label htmlFor="comment-body" className="pixel-1">
+        <Label key={replyTo?.id} htmlFor="comment-body" className="pixel-1">
           {replyTo ? `回复 ${replyTo.author}` : "写评论"}
         </Label>
         {replyTo && (

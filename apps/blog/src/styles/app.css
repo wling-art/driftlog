@@ -27,6 +27,17 @@
   text-underline-offset: 3px;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  [cmdk-item] > span,
+  [cmdk-empty],
+  [cmdk-list-sizer] > p,
+  .c-composer-head:has(button) label,
+  .c-replies .comment-body,
+  .win-body details[open] > :not(summary) {
+    animation: ink-in var(--duration-enter) var(--ease-move);
+  }
+}
+
 /* ── 正文 ── */
 .prose {
   overflow-wrap: anywhere;
@@ -245,6 +256,23 @@
   margin-top: 0;
 }
 
+@supports (interpolate-size: allow-keywords) {
+  .prose details {
+    transition: padding-bottom var(--duration-enter) var(--ease-move);
+  }
+  :is(.prose details, .card-more)::details-content {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    overflow-clip-margin: 4px;
+    block-size: 0;
+    transition:
+      block-size var(--duration-enter) var(--ease-move),
+      content-visibility var(--duration-enter) allow-discrete;
+  }
+  :is(.prose details, .card-more)[open]::details-content {
+    block-size: auto;
+  }
+}
 .prose details {
   border: var(--line) solid var(--border-frame);
   border-radius: var(--radius-card);
@@ -651,7 +679,7 @@
   color: var(--text);
   text-decoration: none;
 }
-.friend:hover {
+.friend:is(:hover, :focus-visible) {
   background: var(--text);
   color: var(--bg);
 }

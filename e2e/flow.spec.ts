@@ -99,10 +99,14 @@ test("博客：首页、文章、目录、评论", async ({ page }) => {
     release()
   }
   await expect(page.locator("#article-title")).toHaveText("端到端测试")
-  // 文章目录
-  await expect(
-    page.getByRole("navigation", { name: "文章目录" }).getByRole("link", { name: "小标题" }),
-  ).toBeVisible()
+  const chapter = page.getByRole("navigation", { name: "文章目录" }).getByRole("link", { name: "小标题" })
+  await expect(chapter).toHaveAttribute("aria-current", "location")
+  await chapter.hover()
+  const { color, background } = await chapter.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return { color: style.color, background: style.backgroundColor }
+  })
+  expect(color).not.toBe(background)
   expect(await page.locator("#article-title").evaluate((el) => el.getBoundingClientRect().left)).toBe(left)
   // 任务栏路径
   await expect(page.getByRole("navigation", { name: "你在这里" })).toContainText("端到端测试")
@@ -213,8 +217,10 @@ test("博客：⌘K 搜索", async ({ page }) => {
   await page.keyboard.press("ControlOrMeta+k")
   const dialog = page.getByRole("dialog")
   await expect(dialog).toBeVisible()
+  const input = dialog.getByRole("combobox")
+  await expect(input).toBeFocused()
   // 有结果或「没搜到」都算通过
-  await dialog.getByRole("combobox").fill("的")
+  await page.keyboard.insertText("的")
   await expect(
     dialog
       .getByRole("option")
@@ -223,6 +229,14 @@ test("博客：⌘K 搜索", async ({ page }) => {
   ).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(dialog).toBeHidden()
+
+  await page.getByRole("button", { name: "开始菜单" }).click()
+  await page
+    .locator(".start-menu")
+    .getByRole("button", { name: /搜索/ })
+    .click()
+  await expect(page.locator(".start-menu")).toHaveCount(0)
+  await expect(input).toBeFocused()
 })
 
 test("博客：归档不分页；文章标题栏 ‹ › 和方向键翻篇", async ({ page }) => {
@@ -254,11 +268,16 @@ test("博客：归档不分页；文章标题栏 ‹ › 和方向键翻篇", as
   await expect(page.locator("#comments-task")).toBeVisible()
 })
 
-test("博客：404 有出路", async ({ page }) => {
+test("博客：直达 404 不重建页面，也不再提示加载", async ({ page }) => {
+  const errors: string[] = []
+  page.on("pageerror", (error) => errors.push(error.message))
   const res = await page.goto(`${BLOG}/posts/does-not-exist-${Date.now()}`)
   expect(res?.status()).toBe(404)
   await expect(page.getByRole("heading", { name: "这页走丢了" })).toBeVisible()
   await expect(page.getByRole("link", { name: "回首页" })).toBeVisible()
+  await expect(page.locator("time.clock")).toBeVisible()
+  await expect(page.locator(".screen > [role=status]")).toBeEmpty()
+  expect(errors).toEqual([])
 })
 
 test("SEO：订阅源、站点地图、OG 图", async ({ request }) => {

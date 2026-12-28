@@ -61,5 +61,12 @@ export const 手记时间线: Story = {
 export const 空列表: Story = { render: () => inWindow("posts/", <Empty>这里还很无聊，一篇都没有。</Empty>) }
 
 export const 专栏介绍: Story = {
-  render: () => inWindow("notes/monologue/", <FolderIntro lead="独白" body="一个人对着屏幕说的话。" />),
+  render: () =>
+    inWindow(
+      "notes/monologue/",
+      <FolderIntro
+        lead="独白"
+        body={"一个人对着屏幕说的话。\n有时也会记下窗外的声音，比如渡轮靠岸时的汽笛。"}
+      />,
+    ),
 }

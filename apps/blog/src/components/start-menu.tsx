@@ -40,8 +40,9 @@ export function StartMenu() {
           collisionPadding={8}
           className="start-menu"
           aria-label="开始菜单"
+          inert={!open}
         >
-          {open && <MenuBody close={close} />}
+          <MenuBody close={close} />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

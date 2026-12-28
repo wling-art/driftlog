@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Command } from "cmdk"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
@@ -12,6 +12,7 @@ import { useUI } from "@/lib/store"
 export function SearchPanel() {
   const open = useUI((s) => s.searchOpen)
   const setOpen = useUI((s) => s.setSearchOpen)
+  const input = useRef<HTMLInputElement>(null)
   const [q, setQ] = useState("")
   const [debounced, setDebounced] = useState("")
   const navigate = useNavigate()
@@ -47,10 +48,19 @@ export function SearchPanel() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent name="search.exe" className="sm:max-w-xl" aria-describedby={undefined}>
+      <DialogContent
+        name="search.exe"
+        className="sm:max-w-xl"
+        aria-describedby={undefined}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          input.current?.focus()
+        }}
+      >
         <DialogTitle className="sr-only">搜索文章</DialogTitle>
         <Command shouldFilter={false} label="搜索文章" className="grid gap-(--space-3)">
           <Command.Input
+            ref={input}
             value={q}
             onValueChange={setQ}
             placeholder="搜标题、正文、标签"
@@ -73,15 +83,15 @@ export function SearchPanel() {
                 key={hit.id}
                 value={String(hit.id)}
                 onSelect={() => go(hit.type, hit.slug)}
-                className="grid cursor-pointer gap-1 rounded-[3px] px-(--space-2) py-(--space-2) data-[selected=true]:bg-foreground data-[selected=true]:text-background [&_mark]:bg-transparent [&_mark]:text-inherit [&_mark]:underline"
+                className="grid cursor-pointer gap-1 rounded-[3px] border-l-[3px] border-transparent p-(--space-2) aria-selected:border-primary aria-selected:bg-primary/10 [&_mark]:bg-transparent [&_mark]:text-inherit [&_mark]:underline"
               >
                 <span className="flex items-baseline gap-2">
-                  <span className="pixel-1 opacity-70">{typeLabel[hit.type]}</span>
+                  <span className="pixel-1 text-muted-foreground">{typeLabel[hit.type]}</span>
                   <span dangerouslySetInnerHTML={{ __html: hit.title }} />
                 </span>
                 {hit.snippet && (
                   <span
-                    className="line-clamp-2 text-(length:--text-sm) opacity-80"
+                    className="line-clamp-2 text-(length:--text-sm) text-muted-foreground"
                     dangerouslySetInnerHTML={{ __html: hit.snippet }}
                   />
                 )}

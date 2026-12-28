@@ -90,7 +90,8 @@ function PathBar() {
 export function AppShell({ children }: { children: ReactNode }) {
   useScrollKeys()
   const setSearchOpen = useUI((s) => s.setSearchOpen)
-  const page = useMatches({ select: (matches) => matches.at(-1) })
+  // 直达 404 时根路由已经显示错误页，水合后的叶路由仍可能标记为 pending。
+  const page = useMatches({ select: (matches) => (matches[0]?.error ? undefined : matches.at(-1)) })
   const id = page?.id
   const pending = page?.status === "pending"
   const [previewId, setPreviewId] = useState<string>()
