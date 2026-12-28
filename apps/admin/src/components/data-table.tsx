@@ -31,7 +31,7 @@ export function DataTable<T extends RowData>({
             </TableRow>
           ))}
         </TableHeader>
-        <TableBody className={loading ? "opacity-60" : undefined}>
+        <TableBody aria-busy={loading} className="aria-busy:opacity-60 motion-safe:transition-opacity">
           {table.getRowModel().rows.length ? (
             table.getRowModel().rows.map((row) => (
               <TableRow key={row.id}>
