@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { DesktopArea, DesktopProvider, Window, Windows } from "@/components/boring"
+import { Desktop, DesktopArea, Folders, Window, Windows } from "@/components/boring"
 import { Archive, Empty, FolderIntro } from "@/components/site"
 import { Article } from "@/features/entries/article"
 
@@ -8,17 +8,16 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 const inWindow = (name: string, children: React.ReactNode, title = "归档") => (
-  <div style={{ height: 520 }}>
-    <DesktopProvider>
-      <DesktopArea>
-        <Windows>
-          <Window id="demo" name={name} title={title} closable={false}>
-            {children}
-          </Window>
-        </Windows>
-      </DesktopArea>
-    </DesktopProvider>
-  </div>
+  <Desktop scene="read">
+    <DesktopArea>
+      <Folders />
+      <Windows>
+        <Window id="demo" name={name} title={title} closable={false}>
+          {children}
+        </Window>
+      </Windows>
+    </DesktopArea>
+  </Desktop>
 )
 
 const day = (s: string) => new Date(`${s}T08:00:00+08:00`)
