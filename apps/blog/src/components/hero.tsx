@@ -1,10 +1,11 @@
 import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import { ChevronRight, Mail, MessageCircleMore } from "lucide-react"
+import { ChevronRight, Mail, MessageCircleMore, TrainFront } from "lucide-react"
 import { BrandIcon } from "@/components/brand-icons"
 import { unwrap } from "@driftlog/client"
 import { Window } from "@/components/boring"
 import { LikeButton } from "@/components/like-button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { api, type SiteSettings } from "@/lib/api"
 import { graphemes } from "@/lib/site"
 
@@ -21,10 +22,10 @@ const socials: Record<string, { label: string; icon: ReactNode; href: (v: string
   email: { label: "邮件", icon: <Mail aria-hidden="true" />, href: (v) => `mailto:${v}` },
 }
 
-type Say = { text: string; author: string | null; source: string | null } | null
+export type Say = { text: string; author: string | null; source: string | null } | null
 
 /** 首页头部：头像、问候、站名、介绍、社交账号和一言 */
-export function Hero({ info, say }: { info: SiteSettings; say: Say }) {
+export function Hero({ info, say, pending = false }: { info: SiteSettings; say: Say; pending?: boolean }) {
   const greeting = `你好，我是 ${info.owner.name}`
   const intro = info.owner.introduce
     .split(/[｜|]/)
@@ -33,8 +34,9 @@ export function Hero({ info, say }: { info: SiteSettings; say: Say }) {
     .join(" · ")
 
   return (
-    <Window id="hello" name="about.me" className="hero-win win-fixed">
-      <div className="hero">
+    <Window id="hello" name="about.me" className="hero-win win-fixed" closable={!pending}>
+      <div className="hero" data-pending={pending || undefined}>
+        <span className="hero-city" aria-hidden="true" />
         {info.owner.avatar && (
           <Link
             className="hero-avatar"
@@ -80,25 +82,36 @@ export function Hero({ info, say }: { info: SiteSettings; say: Say }) {
             )
           })}
           <li>
-            <LikeButton
-              likes={info.likes}
-              like={() => unwrap(api.site.like.post())}
-              liked={() => unwrap(api.site.like.get())}
-              className="hero-like"
-            />
+            {pending ? (
+              <Skeleton className="h-(--control-h) w-20 animate-none" />
+            ) : (
+              <LikeButton
+                likes={info.likes}
+                like={() => unwrap(api.site.like.post())}
+                liked={() => unwrap(api.site.like.get())}
+                className="hero-like"
+              />
+            )}
           </li>
         </ul>
       </div>
-      {say && (
-        <Link className="hero-say" to="/says" title={say.text}>
-          <MessageCircleMore size={16} aria-hidden="true" />
-          <span className="say-line">{say.text.replace(/\s*\n\s*/g, " / ")}</span>
-          {say.author && <span className="say-by">—— {say.author}</span>}
-          <span className="say-more">
-            更多一言
-            <ChevronRight size={14} aria-hidden="true" />
-          </span>
-        </Link>
+      {pending ? (
+        <div className="hero-say">
+          <TrainFront size={16} aria-hidden="true" />
+          正在载入文章和手记…
+        </div>
+      ) : (
+        say && (
+          <Link className="hero-say" to="/says" title={say.text}>
+            <MessageCircleMore size={16} aria-hidden="true" />
+            <span className="say-line">{say.text.replace(/\s*\n\s*/g, " / ")}</span>
+            {say.author && <span className="say-by">—— {say.author}</span>}
+            <span className="say-more">
+              更多一言
+              <ChevronRight size={14} aria-hidden="true" />
+            </span>
+          </Link>
+        )
       )}
     </Window>
   )

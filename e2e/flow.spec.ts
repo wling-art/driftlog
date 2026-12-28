@@ -197,6 +197,33 @@ test("博客：打开归档不重建首页，请求未完成就能看到目标�
   await expect(page.locator(".pathbar-last")).toHaveText(/文章/)
 })
 
+test.describe("博客：触屏首页", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+  test("回首页时电车先停站，数据到达后名片不跳动", async ({ page }) => {
+    await page.goto(`${BLOG}/posts`)
+    await expect(page.locator("time.clock")).toBeAttached()
+    const release = await holdRequest(page, "**/says")
+    const hero = page.locator("#hello .hero")
+    const posts = page.locator("#latest-posts")
+    const barHeight = () =>
+      page.locator("#hello .win-bar").evaluate((el) => el.getBoundingClientRect().height)
+    let height: number
+    try {
+      await page.locator("#posts .win-back").click()
+      await expect(posts).toHaveAttribute("aria-busy", "true")
+      await expect(hero).toBeInViewport()
+      await expect(hero).toHaveAttribute("data-pending", "true")
+      height = await barHeight()
+    } finally {
+      release()
+    }
+    await expect(posts).toHaveAttribute("aria-busy", "false")
+    await expect(hero).not.toHaveAttribute("data-pending")
+    expect(await barHeight()).toBe(height)
+  })
+})
+
 test("博客：窄屏直接进归档，恢复窗口后能接着用键盘", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 680 })
   await page.goto(BLOG)

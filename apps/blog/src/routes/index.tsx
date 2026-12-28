@@ -2,7 +2,8 @@ import { useState } from "react"
 import { Link, createFileRoute } from "@tanstack/react-router"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { Window } from "@/components/boring"
-import { Hero } from "@/components/hero"
+import { Hero, type Say } from "@/components/hero"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   BookOpen,
   ChevronRight,
@@ -46,21 +47,28 @@ export const Route = createFileRoute("/")({
       ],
     }
   },
+  pendingComponent: HomeDesktop,
   component: Home,
 })
 
 function Home() {
-  const info = useSite()
   const { data: posts } = useSuspenseQuery(entriesQuery("post"))
   const { data: notes } = useSuspenseQuery(entriesQuery("note"))
   const { data: says } = useSuspenseQuery(saysQuery())
   const { day } = Route.useLoaderData()
   const say = says.length ? (says[day % says.length] ?? null) : null
 
+  return <HomeDesktop data={{ posts, notes, say }} />
+}
+
+type Feed = { items: EntryCard[]; total: number }
+
+function HomeDesktop({ data }: { data?: { posts: Feed; notes: Feed; say: Say } }) {
+  const info = useSite()
   return (
     <SiteShell
-      banner={<Hero info={info} say={say} />}
-      aside={<Recent type="note" {...notes} />}
+      banner={<Hero info={info} say={data?.say ?? null} pending={!data} />}
+      aside={<Recent type="note" feed={data?.notes} />}
       folders={
         <>
           <Link to="/posts" className="folder">
@@ -98,12 +106,12 @@ function Home() {
         </>
       }
     >
-      <Recent type="post" {...posts} />
+      <Recent type="post" feed={data?.posts} />
     </SiteShell>
   )
 }
 
-function Recent({ type, items, total }: { type: "post" | "note"; items: EntryCard[]; total: number }) {
+function Recent({ type, feed }: { type: "post" | "note"; feed?: Feed }) {
   const [compact, setCompact] = useState(false)
   const post = type === "post"
   const label = typeLabel[type]
@@ -113,29 +121,43 @@ function Recent({ type, items, total }: { type: "post" | "note"; items: EntryCar
       id={post ? "latest-posts" : "latest-notes"}
       className="recent-win"
       data-compact={compact || undefined}
+      closable={!!feed}
+      aria-busy={!feed}
       name={to.slice(1) + "/"}
       title={`最近的${label}`}
       controls={
-        <>
-          {items.length > 0 && (
-            <button
-              type="button"
-              className="win-btn list-toggle"
-              aria-pressed={compact}
-              aria-label={`${label}只看标题`}
-              title={compact ? "显示摘要" : "只看标题"}
-              onClick={() => setCompact(!compact)}
-            >
-              <List aria-hidden="true" />
-            </button>
-          )}
-          <Link to={to} className="see-all">
-            全部{label} ({total})<ChevronRight aria-hidden="true" />
-          </Link>
-        </>
+        feed && (
+          <>
+            {feed.items.length > 0 && (
+              <button
+                type="button"
+                className="win-btn list-toggle"
+                aria-pressed={compact}
+                aria-label={`${label}只看标题`}
+                title={compact ? "显示摘要" : "只看标题"}
+                onClick={() => setCompact(!compact)}
+              >
+                <List aria-hidden="true" />
+              </button>
+            )}
+            <Link to={to} className="see-all">
+              全部{label} ({feed.total})<ChevronRight aria-hidden="true" />
+            </Link>
+          </>
+        )
       }
     >
-      {items.length ? <EntryList items={items.slice(0, post ? 6 : 5)} /> : <Empty>还没有{label}。</Empty>}
+      {!feed ? (
+        <div aria-hidden="true" className="grid gap-(--space-6) py-(--space-4)">
+          <Skeleton className="h-3 w-3/4 animate-none" />
+          <Skeleton className="h-3 w-1/2 animate-none" />
+          <Skeleton className="h-3 w-2/3 animate-none" />
+        </div>
+      ) : feed.items.length ? (
+        <EntryList items={feed.items.slice(0, post ? 6 : 5)} />
+      ) : (
+        <Empty>还没有{label}。</Empty>
+      )}
     </Window>
   )
 }

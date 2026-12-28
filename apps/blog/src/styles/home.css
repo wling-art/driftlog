@@ -32,6 +32,9 @@
   }
 }
 
+.wins[data-banner] .win-bar {
+  min-height: max(30px, var(--hit-min) + var(--line));
+}
 .hero-win {
   max-width: 100%;
 }
@@ -42,7 +45,10 @@
   scrollbar-gutter: auto;
 }
 .hero {
+  --sky-width: 48%;
+  --train: url("./train-day.webp");
   position: relative;
+  overflow: clip;
   isolation: isolate;
   flex: 1 0 auto;
   display: grid;
@@ -52,18 +58,25 @@
   gap: var(--space-2) var(--space-5);
   padding: var(--space-5) 44% var(--space-5) var(--space-6);
   min-height: 208px;
-  background: url("./harbor-day.png") right bottom / 48% auto no-repeat;
-  image-rendering: pixelated;
   overflow-wrap: anywhere;
 }
+/* 静帧和动画共用同一个像素边界，避免在非整数尺寸下收尾时抖动。 */
+.hero-city {
+  position: absolute;
+  inset: auto 0 0 auto;
+  z-index: -1;
+  width: var(--sky-width);
+  aspect-ratio: 300 / 112;
+  pointer-events: none;
+  background: url("./harbor-day.png") center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
 /* 两幅港湾的天际线不重合，夜景连同窗底一起盖住白天的像素。 */
-.hero::before {
+.hero-city::before {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: -1;
-  background: var(--window) url("./harbor-night.png") right bottom no-repeat;
-  background-size: inherit;
+  background: var(--window) url("./harbor-night.png") center / 100% 100% no-repeat;
   mask-image:
     linear-gradient(#000 36%, transparent 36%), repeating-conic-gradient(#000 0 25%, transparent 0 50%),
     linear-gradient(#000 48%, transparent 48%);
@@ -81,11 +94,51 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .hero {
     --dusk: 0%;
+    --train: url("./train-night.webp");
   }
 }
 [data-theme="dark"] .hero {
   --dusk: 0%;
+  --train: url("./train-night.webp");
 }
+
+/* 电车共 72 帧，前 7 帧停站，末帧与静态城景重合。 */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-city::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-size: 100% 7200%;
+    background-repeat: no-repeat;
+    animation: depart calc(6 * var(--duration-pop)) steps(72, jump-none);
+  }
+  .hero[data-pending] .hero-city::after {
+    background-image: var(--train);
+    animation: platform var(--duration-pop) steps(6) 10 alternate forwards;
+  }
+  .screen[data-entered] .hero-city::after {
+    animation-delay: calc(-0.5 * var(--duration-pop));
+  }
+  .hero[data-pending] .hero-title span,
+  .screen[data-entered] .hero-title span {
+    animation: none;
+  }
+}
+@keyframes depart {
+  from,
+  to {
+    background-image: var(--train);
+  }
+  to {
+    background-position-y: 100%;
+  }
+}
+@keyframes platform {
+  to {
+    background-position-y: calc(100% * 6 / 71);
+  }
+}
+
 .hero-avatar {
   grid-area: 1 / 1 / 4;
   padding: var(--space-1);
@@ -111,7 +164,7 @@
 .hero-links {
   grid-column: 2;
 }
-.hero:not(:has(.hero-avatar)) > * {
+.hero:not(:has(.hero-avatar)) > :not(.hero-city) {
   grid-column: 1 / -1;
 }
 .hero-title {
@@ -204,7 +257,7 @@
 @container (max-width: 1150px) {
   .hero {
     padding-right: 40%;
-    background-size: 43% auto;
+    --sky-width: 43%;
   }
   .hero-title {
     font-size: var(--px-3);
@@ -216,7 +269,7 @@
 @container (max-width: 860px) {
   .hero {
     padding: var(--space-5) 35% var(--space-5) var(--space-5);
-    background-size: 38% auto;
+    --sky-width: 38%;
     column-gap: var(--space-4);
   }
   .hero-title {
@@ -240,7 +293,6 @@
   .hero {
     --sky-width: min(90cqi, 340px);
     padding: var(--space-4) var(--space-4) calc(var(--sky-width) * 0.38);
-    background-size: var(--sky-width) auto;
   }
   .hero-avatar img {
     width: 64px;
@@ -284,7 +336,7 @@
     .hero {
       min-height: 0;
       padding-block: var(--space-4);
-      background-size: min(45%, 480px) auto;
+      --sky-width: min(45%, 480px);
       row-gap: var(--space-1);
     }
     .hero-title {

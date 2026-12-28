@@ -32,6 +32,10 @@ type Story = StoryObj<typeof meta>
 
 export const 日夜港湾: Story = {}
 
+export const 等候发车: Story = {
+  args: { pending: true, say: null },
+}
+
 export const 窄窗口: Story = {
   decorators: [
     (Story) => (
