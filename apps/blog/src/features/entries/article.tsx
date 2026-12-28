@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react"
 import { useTheme } from "@/components/boring"
+import { isExcalidraw, prepareCodeBlocks } from "./code-block"
 
 /** 正文 HTML；在浏览器里处理剧透，并按需渲染 Mermaid 和 Excalidraw */
 export function Article({ html }: { html: string }) {
@@ -9,6 +10,7 @@ export function Article({ html }: { html: string }) {
   useEffect(() => {
     const el = ref.current
     if (!el) return
+    prepareCodeBlocks(el)
     // 剧透：可聚焦，点击切换展开
     for (const s of el.querySelectorAll<HTMLElement>(".md-spoiler")) {
       s.tabIndex = 0
@@ -55,7 +57,7 @@ export function Article({ html }: { html: string }) {
     // Excalidraw 块：pre.excalidraw，或内容是 Excalidraw JSON 的 Shiki 代码块；已画的 figure 换主题时重画
     const nodes = [
       ...el.querySelectorAll<HTMLElement>("pre.excalidraw, pre.shiki, figure.excalidraw-figure"),
-    ].filter((n) => (n.dataset.src ?? n.textContent ?? "").trimStart().startsWith('{"type":"excalidraw'))
+    ].filter(isExcalidraw)
     if (!nodes.length) return
     let cancelled = false
     // 有图时才加载 Excalidraw，用 exportToSvg 画成静态 SVG

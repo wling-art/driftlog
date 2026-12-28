@@ -1,17 +1,18 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { DesktopArea, DesktopProvider, Window, Windows } from "@/components/boring"
 import { Archive, Empty, FolderIntro } from "@/components/site"
+import { Article } from "@/features/entries/article"
 
 const meta = { title: "Boring/列表" } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>
 
-const inWindow = (name: string, children: React.ReactNode) => (
+const inWindow = (name: string, children: React.ReactNode, title = "归档") => (
   <div style={{ height: 520 }}>
     <DesktopProvider>
       <DesktopArea>
         <Windows>
-          <Window id="demo" name={name} title="归档" closable={false}>
+          <Window id="demo" name={name} title={title} closable={false}>
             {children}
           </Window>
         </Windows>
@@ -21,6 +22,23 @@ const inWindow = (name: string, children: React.ReactNode) => (
 )
 
 const day = (s: string) => new Date(`${s}T08:00:00+08:00`)
+
+export const 代码片段: Story = {
+  render: () =>
+    inWindow(
+      "timetable.md",
+      <Article
+        html={`<pre class="shiki" tabindex="0"><code><span class="line"><span style="--shiki-light:#d73a49;--shiki-dark:#f97583">const</span> train = "末班车"</span>
+<span class="line"></span>
+<span class="line">console.log(train, "图书馆 → 中央广场 → 旧车站")</span></code></pre>
+<pre><code>  第一站：图书馆
+
+  下一站：旧车站
+</code></pre>`}
+      />,
+      "末班车时刻表",
+    ),
+}
 
 export const 文章归档: Story = {
   render: () =>

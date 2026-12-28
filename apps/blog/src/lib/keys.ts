@@ -20,7 +20,7 @@ export function takeDirection(): Direction | null {
 
 type Target = { to: string; search?: Record<string, string>; title?: string } | null
 
-/** ← → 翻页，Esc 回上一级；忽略输入框、弹窗和带修饰键的按键 */
+/** ← → 翻页，Esc 回上一级；在代码框内保留方向键横向滚动。 */
 export function useArrowNav(prev: Target, next: Target, up: Target = null) {
   const navigate = useNavigate()
   // Suspense 隐藏旧页面时也要解绑按键，否则 Esc 会先命中旧的上级。
@@ -33,7 +33,8 @@ export function useArrowNav(prev: Target, next: Target, up: Target = null) {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
       if (
         e.target instanceof Element &&
-        e.target.closest("input, textarea, select, [contenteditable], [role=dialog]")
+        (e.target.closest("input, textarea, select, [contenteditable], [role=dialog]") ||
+          (e.key !== "Escape" && e.target.closest("pre")))
       )
         return
       const { prev, next, up } = targets.current

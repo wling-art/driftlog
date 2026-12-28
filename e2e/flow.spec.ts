@@ -3,6 +3,7 @@ import { e2e } from "./env"
 
 const { blog: BLOG, write } = e2e
 const slug = `e2e-${Date.now()}`
+const snippet = `const stop = "${"旧车站".repeat(24)}"\n\n  console.log(stop)`
 
 test.describe.configure({ mode: "serial" })
 
@@ -44,7 +45,27 @@ test("后台：登录、实时预览、发布、编辑保存后立即重新打�
   const title = page.getByLabel("标题")
   await title.fill("端到端测试（初稿）")
   await page.locator(".cm-content").click()
-  await page.keyboard.type("## 小标题\n\n这是==重点==。\n\n## 第二节\n\n收尾。")
+  await page.keyboard.insertText(
+    `## 小标题
+
+这是==重点==。
+
+~~~ts
+${snippet}
+~~~
+
+~~~
+站点
+
+  终点
+~~~
+
+## 第二节
+
+~~~mermaid
+graph LR; A-->B
+~~~`,
+  )
   await page.getByRole("tab", { name: "预览" }).click()
   const preview = page.locator(".md-preview")
   await expect(preview).toHaveCount(1)
@@ -110,6 +131,17 @@ test("博客：首页、文章、目录、评论", async ({ page }) => {
   expect(await page.locator("#article-title").evaluate((el) => el.getBoundingClientRect().left)).toBe(left)
   // 任务栏路径
   await expect(page.getByRole("navigation", { name: "你在这里" })).toContainText("端到端测试")
+
+  await expect(page.locator("#article pre.mermaid svg")).toBeVisible()
+  await expect(page.locator("#article .code-bar")).toHaveCount(2)
+  await expect(page.locator("#article pre:not(.shiki) > code > .line")).toHaveCount(3)
+  const block = page.locator("#article pre.shiki")
+  await expect(block.locator(".code-bar")).toContainText("3 行")
+  await block.press("ArrowRight")
+  await expect.poll(() => block.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: BLOG })
+  await block.getByRole("button", { name: "复制第 1 段代码" }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(snippet)
 
   // 评论默认最小化，点任务栏的「评论」打开浮窗
   await expect(page.getByRole("textbox", { name: "写评论" })).toHaveCount(0)

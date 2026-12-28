@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { unwrap, messageOf } from "@driftlog/client"
 import { Window } from "@/components/boring"
 import { BackLink, Empty, SiteShell } from "@/components/site"
+import { Article } from "@/features/entries/article"
 import { api, thoughtsQuery } from "@/lib/api"
 import { listHead } from "@/lib/seo"
 import { formatDate, fullTime, timeAgo, useHydrated } from "@/lib/site"
@@ -60,7 +61,7 @@ function Thought({ t }: { t: T }) {
   }
   return (
     <li className="thought">
-      <div className="prose" dangerouslySetInnerHTML={{ __html: t.html }} />
+      <Article html={t.html} />
       <div className="thought-meta">
         {/* 服务器上显示日期，水合后显示相对时间 */}
         <time

@@ -1,5 +1,6 @@
 @import "./boring.css";
 @import "./home.css";
+@import "./code.css";
 @import "katex/dist/katex.min.css";
 
 /* 博客样式：正文（.prose）、Markdown 扩展语法、列表、评论、首页和各栏目 */
@@ -148,21 +149,6 @@
 .prose .katex-display {
   overflow-x: auto;
   overflow-y: hidden;
-}
-
-/* Shiki 双主题 */
-.shiki,
-.shiki span {
-  color: var(--shiki-light);
-  background-color: transparent;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) :is(.shiki, .shiki span) {
-    color: var(--shiki-dark);
-  }
-}
-[data-theme="dark"] :is(.shiki, .shiki span) {
-  color: var(--shiki-dark);
 }
 
 /* Mermaid 渲染前显示为代码 */

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { Window } from "@/components/boring"
 import { BackLink, Empty, SiteShell } from "@/components/site"
+import { Article } from "@/features/entries/article"
 import { projectsQuery } from "@/lib/api"
 import { listHead } from "@/lib/seo"
 
@@ -32,7 +33,7 @@ function Projects() {
                 {p.html && (
                   <details className="card-more">
                     <summary>看介绍</summary>
-                    <div className="prose" dangerouslySetInnerHTML={{ __html: p.html }} />
+                    <Article html={p.html} />
                   </details>
                 )}
                 <p className="card-links">

@@ -1,11 +1,11 @@
 import { useLayoutEffect } from "react"
 import { Link } from "@tanstack/react-router"
-import { toast } from "sonner"
 import { useQuery } from "@tanstack/react-query"
 import { unwrap } from "@driftlog/client"
 import { ChevronLeft, ChevronRight, MessageSquare } from "lucide-react"
 import { Window } from "@/components/boring"
 import { Article } from "./article"
+import { copyText } from "./code-block"
 import { LikeButton } from "@/components/like-button"
 import { BackLink, SiteShell } from "@/components/site"
 import { TocButton, TocPanel } from "./toc"
@@ -218,15 +218,7 @@ function Copyright({ entry: e, author }: { entry: Entry; author: string }) {
         <p className="copyright-title">{e.title}</p>
         <p className="copyright-link">
           <a href={url}>{url}</a>
-          <button
-            type="button"
-            onClick={() =>
-              navigator.clipboard.writeText(url).then(
-                () => toast("链接复制好了"),
-                () => toast("没复制上，手动选一下吧"),
-              )
-            }
-          >
+          <button type="button" onClick={() => void copyText(url, "链接")}>
             复制链接
           </button>
         </p>
